@@ -7,6 +7,7 @@ public sealed record UserUpdateRequestDto
     private string? _lastName;
     private string? _phoneNumber;
     private Guid? _roleId;
+    private DateOnly? _birthDate;
     private bool? _active;
 
     public string? Email
@@ -39,6 +40,12 @@ public sealed record UserUpdateRequestDto
         init { _roleId = value; RoleIdSpecified = true; }
     }
 
+    public DateOnly? BirthDate
+    {
+        get => _birthDate;
+        init { _birthDate = value; BirthDateSpecified = true; }
+    }
+
     public bool? Active
     {
         get => _active;
@@ -50,5 +57,6 @@ public sealed record UserUpdateRequestDto
     public bool LastNameSpecified { get; private init; }
     public bool PhoneNumberSpecified { get; private init; }
     public bool RoleIdSpecified { get; private init; }
+    public bool BirthDateSpecified { get; private init; }
     public bool ActiveSpecified { get; private init; }
 }

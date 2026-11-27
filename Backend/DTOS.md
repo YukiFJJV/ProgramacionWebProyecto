@@ -165,6 +165,7 @@ Los DTOs se describen una sola vez aquí y se reutilizan en los endpoints. La co
 | `lastName` | `string` | No | Apellido. |
 | `phoneNumber` | `string \| null` | No | Teléfono. |
 | `roleId` | `UUID` | No | Nuevo rol, sujeto a permisos. |
+| `birthDate` | `date` | No | Fecha no futura; obligatoria al asignar `PATIENT` si el usuario aún no tiene perfil de paciente. |
 | `active` | `boolean` | No | Estado de acceso. No aparece como columna en `user`; requiere agregarla o derivarla. |
 
 > **Nota:** El campo `active` es una propuesta funcional y no existe en la tabla `user` actual. Eliminarlo del DTO si no se agrega al modelo.

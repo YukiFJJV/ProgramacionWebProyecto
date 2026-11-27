@@ -27,7 +27,7 @@ En los endpoints `GET`, los DTOs de consulta se envían como query string, no co
 | `POST` | `/users` | HU-03 | `UserCreateRequestDto` | `UserResponseDto` | Crear usuario dentro del tenant autenticado. | `ADMIN` |
 | `GET` | `/users` | HU-03 | `UserQueryDto` | `PageResponseDto<UserResponseDto>` | Listar usuarios del tenant. | `ADMIN` |
 | `GET` | `/users/{userId}` | HU-03 | — | `UserResponseDto` | Consultar un usuario del mismo tenant. | `ADMIN` |
-| `PUT` | `/users/{userId}` | HU-03 | `UserUpdateRequestDto` | `UserResponseDto` | Actualizar datos/rol del usuario. | `ADMIN` |
+| `PUT` | `/users/{userId}` | HU-03 | `UserUpdateRequestDto` | `UserResponseDto` | Actualizar datos/rol; asignar `PATIENT` crea el perfil si no existe (requiere `birthDate`). | `ADMIN` |
 | `POST` | `/patients` | HU-04 | `PatientCreateRequestDto` | `PatientResponseDto` | Crear cuenta y perfil de paciente en una operación transaccional. | `ADMIN` |
 | `GET` | `/patients` | HU-13 | `PatientQueryDto` | `PageResponseDto<PatientResponseDto>` | Listar pacientes del tenant. | `ADMIN` |
 | `GET` | `/patients/{patientId}` | HU-14 | — | `PatientResponseDto` | Consultar el perfil de un paciente. | `ADMIN` |

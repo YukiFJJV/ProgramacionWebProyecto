@@ -15,5 +15,7 @@ public record UpdateUserCommand(
     bool PhoneNumberSpecified,
     Guid? RoleId,
     bool RoleIdSpecified,
+    DateOnly? BirthDate,
+    bool BirthDateSpecified,
     bool? Active,
     bool ActiveSpecified) : ICommand<UserResponseDto>;

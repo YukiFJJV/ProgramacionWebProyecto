@@ -16,6 +16,7 @@ public sealed class UpdateUserValidator : AbstractValidator<UpdateUserCommand>
                 command.LastNameSpecified ||
                 command.PhoneNumberSpecified ||
                 command.RoleIdSpecified ||
+                command.BirthDateSpecified ||
                 command.ActiveSpecified)
             .WithMessage("Debe especificar al menos un campo para actualizar.");
 
@@ -59,5 +60,10 @@ public sealed class UpdateUserValidator : AbstractValidator<UpdateUserCommand>
             })
             .When(command => command.RoleIdSpecified && command.RoleId.HasValue)
             .WithMessage("Debe asignarse un rol válido distinto de SUPER_ADMIN.");
+
+        RuleFor(command => command.BirthDate)
+            .LessThanOrEqualTo(DateOnly.FromDateTime(DateTime.UtcNow))
+            .When(command => command.BirthDateSpecified && command.BirthDate.HasValue)
+            .WithMessage("La fecha de nacimiento no puede ser futura.");
     }
 }

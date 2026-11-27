@@ -75,7 +75,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
 
     [HttpPut("{userId:guid}")]
     [EndpointSummary("Update a tenant user")]
-    [EndpointDescription("Updates supplied user details, contact phone, role, or access state.")]
+    [EndpointDescription("Updates supplied user details, contact phone, role, or access state. When assigning PATIENT to a user without a patient profile, BirthDate is required to create it.")]
     [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -100,6 +100,8 @@ public sealed class UsersController(ISender mediator) : ControllerBase
                 request.PhoneNumberSpecified,
                 request.RoleId,
                 request.RoleIdSpecified,
+                request.BirthDate,
+                request.BirthDateSpecified,
                 request.Active,
                 request.ActiveSpecified),
             cancellationToken);
