@@ -37,8 +37,50 @@ public sealed class TenantsController(ISender mediator) : ControllerBase
             result);
     }
 
+    [HttpPost("{tenantId:guid}/registration-link")]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
+    [EndpointSummary("Generate or rotate a tenant registration link")]
+    [EndpointDescription("Creates a new tenant registration token with the supplied validity period.")]
+    [ProducesResponseType<TenantRegistrationLinkResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TenantRegistrationLinkResponseDto>> GenerateRegistrationLink(
+        Guid tenantId,
+        [FromBody] TenantRegistrationLinkRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new GenerateTenantRegistrationLinkCommand(
+                tenantId,
+                request.ValidFrom,
+                request.ValidTo),
+            cancellationToken);
+
+        return Ok(result);
+    }
+
+    [HttpGet("registration-links/{linkToken}")]
+    [AllowAnonymous]
+    [EndpointSummary("Validate a tenant registration link")]
+    [EndpointDescription("Returns public tenant details and the current validity status of the registration link.")]
+    [ProducesResponseType<TenantRegistrationLinkLookupDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TenantRegistrationLinkLookupDto>> GetRegistrationLink(
+        string linkToken,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new GetTenantRegistrationLinkQuery(linkToken),
+            cancellationToken);
+
+        return Ok(result);
+    }
+
     [HttpGet]
-    [Authorize(Roles = Roles.SuperAdmin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("List tenants")]
     [EndpointDescription("Returns a paged, searchable, filterable, and sortable tenant list.")]
     [ProducesResponseType<PageResponseDto<TenantResponseDto>>(StatusCodes.Status200OK)]
@@ -62,7 +104,7 @@ public sealed class TenantsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{tenantId:guid}")]
-    [Authorize(Roles = Roles.SuperAdmin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Get a tenant by ID")]
     [EndpointDescription("Returns the tenant and its contact details for the supplied identifier.")]
     [ProducesResponseType<TenantResponseDto>(StatusCodes.Status200OK)]

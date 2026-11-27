@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using PsyLink.Application.Features.PatientRecords.Services.Queries;
 using PsyLink.Application.Features.Diagnoses.Services.Commands;
 using PsyLink.Application.Features.Diagnoses.Services.Queries;
+using PsyLink.Application.Features.Patients.Services.Commands;
 using PsyLink.API.Authorization;
 
 using PsyLink.Application.Features.Patients.DTOs;
@@ -78,6 +79,27 @@ public sealed class PatientsController(ISender mediator) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetPatientByIdQuery(patientId), cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPatch("{patientId:guid}/tenant")]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
+    [EndpointSummary("Assign an existing patient to a tenant")]
+    [EndpointDescription("Changes the tenant association of an existing patient. Administrators can assign patients only to their own tenant.")]
+    [ProducesResponseType<PatientResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PatientResponseDto>> AssignToTenant(
+        Guid patientId,
+        [FromBody] AssignPatientTenantRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new AssignPatientToTenantCommand(patientId, request.TenantId),
+            cancellationToken);
         return Ok(result);
     }
 

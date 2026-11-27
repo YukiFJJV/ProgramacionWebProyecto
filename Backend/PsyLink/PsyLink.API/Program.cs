@@ -1,4 +1,5 @@
 using PsyLink.API;
+using PsyLink.API.Middlewares;
 using PsyLink.Application;
 using PsyLink.Infrastructure;
 using Scalar.AspNetCore;
@@ -18,6 +19,11 @@ app.UseStatusCodePages();
 app.UseHttpsRedirection();
 app.UseCors();
 app.UseAuthentication();
+if (app.Environment.IsDevelopment())
+{
+    app.UseMiddleware<DevelopmentRoleMiddleware>();
+}
+
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())

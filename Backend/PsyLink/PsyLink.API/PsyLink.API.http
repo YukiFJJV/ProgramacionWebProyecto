@@ -148,6 +148,17 @@ Accept: application/json
 
 ###
 
+### Assign an existing patient to a tenant (ADMIN or SUPER_ADMIN)
+PATCH {{PsyLink.API_HostAddress}}/patients/{{patientId}}/tenant
+Authorization: Bearer {{adminAccessToken}}
+Content-Type: application/json
+
+{
+  "tenantId": "{{tenantId}}"
+}
+
+###
+
 ### List patients linked to the authenticated psychologist's appointments
 GET {{PsyLink.API_HostAddress}}/patients?search=Laura&page=1&pageSize=20&sortBy=firstName&sortDirection=asc
 Authorization: Bearer {{psychologistAccessToken}}
