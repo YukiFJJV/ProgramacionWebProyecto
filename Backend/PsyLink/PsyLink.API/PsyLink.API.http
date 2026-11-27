@@ -18,6 +18,7 @@
 @laboratoryId = 00000000-0000-0000-0000-000000000009
 @ingredientId = 00000000-0000-0000-0000-000000000010
 @medicationId = 00000000-0000-0000-0000-000000000014
+@laboratoryId = 00000000-0000-0000-0000-000000000016
 
 ### Login (HU-22)
 POST http://localhost:5220/auth/login
@@ -561,6 +562,36 @@ Accept: application/json
 GET {{PsyLink.API_HostAddress}}/laboratories
 Authorization: Bearer {{adminAccessToken}}
 Accept: application/json
+
+###
+
+### Create a laboratory
+POST {{PsyLink.API_HostAddress}}/laboratories
+Authorization: Bearer {{adminAccessToken}}
+Content-Type: application/json
+
+{
+  "name": "Laboratorio de ejemplo",
+  "phoneId": null
+}
+
+###
+
+### Update a laboratory
+PUT {{PsyLink.API_HostAddress}}/laboratories/{{laboratoryId}}
+Authorization: Bearer {{adminAccessToken}}
+Content-Type: application/json
+
+{
+  "name": "Laboratorio actualizado",
+  "phoneId": null
+}
+
+###
+
+### Delete a laboratory that is not associated with medications
+DELETE {{PsyLink.API_HostAddress}}/laboratories/{{laboratoryId}}
+Authorization: Bearer {{adminAccessToken}}
 
 ###
 
