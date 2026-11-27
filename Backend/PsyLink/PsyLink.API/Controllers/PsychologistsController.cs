@@ -67,6 +67,23 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("me")]
+    [Authorize(Roles = Roles.Psychologist)]
+    [EndpointSummary("Get the authenticated psychologist profile")]
+    [EndpointDescription("Resolves the current psychologist profile from the authenticated JWT identity.")]
+    [ProducesResponseType<PsychologistDetailResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PsychologistDetailResponseDto>> GetMe(
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new GetCurrentPsychologistProfileQuery(),
+            cancellationToken);
+        return Ok(result);
+    }
+
     [HttpGet("{psychologistId:guid}")]
     [Authorize(Roles = Roles.Admin + "," + Roles.Patient + "," + Roles.Psychologist)]
     [EndpointSummary("Get a psychologist profile")]
@@ -86,9 +103,9 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("{psychologistId:guid}/schedules")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist)]
     [EndpointSummary("Add a psychologist's weekly schedule block")]
-    [EndpointDescription("Adds a non-overlapping work schedule block to a psychologist in the authenticated tenant.")]
+    [EndpointDescription("Adds a non-overlapping schedule block; psychologists can only manage their own schedule.")]
     [ProducesResponseType<ScheduleResponseDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -109,9 +126,9 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{psychologistId:guid}/schedules")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Patient)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.Patient + "," + Roles.Psychologist)]
     [EndpointSummary("List a psychologist's weekly schedule")]
-    [EndpointDescription("Returns the weekly schedule blocks for a psychologist in the authenticated tenant.")]
+    [EndpointDescription("Returns tenant-scoped schedule blocks; psychologists can only view their own schedule.")]
     [ProducesResponseType<IReadOnlyList<ScheduleResponseDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]

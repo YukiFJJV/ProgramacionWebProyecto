@@ -1,5 +1,6 @@
 using MediatR;
 using PsyLink.Application.Features.Schedules.DTOs;
+using PsyLink.Application.Features.Schedules.Services;
 using PsyLink.Application.Features.Schedules.Services.Handlers.CreateWorkSchedule;
 using PsyLink.Application.Features.Schedules.Services.Queries;
 using PsyLink.Application.Interfaces;
@@ -18,17 +19,34 @@ public sealed class GetWorkSchedulesHandler(
         CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId;
-        if (tenantId is null ||
-            (currentUser.RoleName != RoleNames.Admin && currentUser.RoleName != RoleNames.Patient))
+        if (currentUser.RoleName == RoleNames.Psychologist)
         {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere el rol ADMIN o PATIENT.");
+            var (_, psychologistTenantId) =
+                await PsychologistScheduleAccess.GetOwnPsychologistAsync(
+                    psychologistRepository,
+                    currentUser,
+                    request.PsychologistId,
+                    cancellationToken);
+            tenantId = psychologistTenantId;
         }
-
-        _ = await psychologistRepository.GetByIdForTenantAsync(
-                request.PsychologistId,
-                tenantId.Value,
-                cancellationToken)
-            ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el psicólogo {request.PsychologistId}.");
+        else if ((currentUser.RoleName == RoleNames.Admin ||
+                  currentUser.RoleName == RoleNames.Patient) &&
+                 tenantId is Guid scopedTenantId &&
+                 scopedTenantId != Guid.Empty)
+        {
+            _ = await psychologistRepository.GetByIdForTenantAsync(
+                    request.PsychologistId,
+                    scopedTenantId,
+                    cancellationToken)
+                ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException(
+                    $"No se encontró el psicólogo {request.PsychologistId}.");
+            tenantId = scopedTenantId;
+        }
+        else
+        {
+            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                "La operación requiere el rol ADMIN, PATIENT o PSYCHOLOGIST con un tenant válido.");
+        }
 
         var schedules = await workScheduleRepository.GetByPsychologistAsync(
             request.PsychologistId,

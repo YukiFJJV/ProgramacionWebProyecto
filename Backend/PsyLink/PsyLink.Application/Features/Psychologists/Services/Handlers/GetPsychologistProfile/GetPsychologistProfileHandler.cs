@@ -1,9 +1,7 @@
 using MediatR;
 using PsyLink.Application.Features.Psychologists.DTOs;
 using PsyLink.Application.Features.Psychologists.Services.Queries;
-using PsyLink.Application.Features.Specialties.DTOs;
-using PsyLink.Application.Features.Schedules.Services.Handlers.CreateWorkSchedule;
-using PsyLink.Application.Features.Users.Services.Handlers.CreateUser;
+using PsyLink.Application.Features.Psychologists.Services;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -45,18 +43,6 @@ public sealed class GetPsychologistProfileHandler(
             tenantId.Value,
             cancellationToken);
 
-        return new PsychologistDetailResponseDto
-        {
-            PsychologistId = psychologist.PsychologistId,
-            User = PsyLink.Application.Features.Users.Shared.UserDtoMapper.ToResponse(psychologist.User),
-            Specialty = new SpecialtyResponseDto
-            {
-                SpecialtyId = psychologist.Specialty.SpecialtyId,
-                SpecialtyName = psychologist.Specialty.SpecialtyName
-            },
-            LicenseNumber = psychologist.LicenseNumber,
-            Biography = psychologist.Biography,
-            Schedules = schedules.Select(CreateWorkScheduleHandler.ToResponse).ToList()
-        };
+        return PsychologistProfileResponseMapper.ToResponse(psychologist, schedules);
     }
 }

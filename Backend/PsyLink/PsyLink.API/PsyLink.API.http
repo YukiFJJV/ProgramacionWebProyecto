@@ -260,6 +260,13 @@ Accept: application/json
 
 ###
 
+### Get the authenticated psychologist's own profile and ID
+GET {{PsyLink.API_HostAddress}}/psychologists/me
+Authorization: Bearer {{psychologistAccessToken}}
+Accept: application/json
+
+###
+
 ### Get available slots for a psychologist (duration defaults to 60 minutes)
 GET {{PsyLink.API_HostAddress}}/psychologists/{{psychologistId}}/availability?dateFrom=2026-12-01&dateTo=2026-12-07&timezone=America%2FTegucigalpa
 Authorization: Bearer {{patientAccessToken}}
@@ -319,6 +326,28 @@ Content-Type: application/json
 ### List a psychologist's weekly schedules
 GET {{PsyLink.API_HostAddress}}/psychologists/{{psychologistId}}/schedules
 Authorization: Bearer {{patientAccessToken}}
+Accept: application/json
+
+###
+
+### Add a weekly schedule block as the authenticated psychologist
+### Use the psychologistId returned by GET /psychologists/me
+POST {{PsyLink.API_HostAddress}}/psychologists/{{psychologistId}}/schedules
+Authorization: Bearer {{psychologistAccessToken}}
+Content-Type: application/json
+
+{
+  "weekDay": "TUESDAY",
+  "startsAt": "09:00:00",
+  "endsAt": "12:00:00"
+}
+
+###
+
+### List the authenticated psychologist's own weekly schedules
+### Use the psychologistId returned by GET /psychologists/me
+GET {{PsyLink.API_HostAddress}}/psychologists/{{psychologistId}}/schedules
+Authorization: Bearer {{psychologistAccessToken}}
 Accept: application/json
 
 ###
