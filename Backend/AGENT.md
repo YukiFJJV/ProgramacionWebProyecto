@@ -1,61 +1,58 @@
-# Implementación de Endpoint `/psychologists/me` y Resolución Segura de `PsychologistId` desde JWT — PsyLink Backend
+# AGENT.md — Asignación por Defecto del Tenant de PsyLink en Registro de Usuarios (`409 Conflict`)
 
-## Objetivo
+## Contexto del Problema
 
-Permitir que un usuario autenticado con rol `PSYCHOLOGIST` obtenga de forma segura su propio perfil/identificador (`PsychologistId`) a partir de su **JWT** (`ICurrentUserService`) mediante el endpoint **`GET /psychologists/me`**, y que pueda gestionar/consultar sus horarios (`POST /psychologists/{psychologistId}/schedules` y `GET /psychologists/{psychologistId}/schedules`) sin depender de conocer o adivinar su `psychologistId` manualmente ni abrir brechas de autorización entre psicólogos o tenants.
+En `PsyLink`, al ejecutar `CreateUserCommand` (`POST /users` o el endpoint de registro público/creación de usuario), la aplicación está lanzando `ConflictException` (`409`):
 
-El proyecto debe seguir **Clean Architecture**, **CQRS** (MediatR, FluentValidation, pipeline behaviors), las convenciones de **PsyLink** y **compilar sin errores al ejecutar `dotnet build`**.
+> `"No está configurado el tenant predeterminado para el registro público."`
 
----
+Cuando un usuario se registra o es creado **sin pertenecer / sin estar registrado en una empresa (tenant) específica**, el flujo actual falla por no encontrar un tenant predeterminado configurado en lugar de asignarle por defecto el `tenant_id` correspondiente a **PsyLink**.
 
-## Reglas obligatorias antes de modificar código
+## Objetivo Principal
 
-1. **Explora el repositorio real primero:** Revisa `PsychologistsController`, `GetPsychologistProfileQuery` / `GetPsychologistProfileHandler`, `CreateWorkScheduleCommand` / `CreateWorkScheduleHandler`, `GetWorkSchedulesQuery` / `GetWorkSchedulesHandler`, `IPsychologistRepository` (y su implementación en EF Core), `ICurrentUserService` (y su implementación), claims de JWT, `Roles` / `RoleNames`, filtros globales de `ApplicationDbContext` y excepciones (`ForbiddenException`, `NotFoundException`, `ConflictException`, etc.).
-2. **Respeta la estructura existente del proyecto:** Sigue el árbol de carpetas de `PsyLink.Application/Features/` (`DTOs`, `Validators`, `Services/Commands`, `Services/Queries`, `Handlers`) y las convenciones de `PsyLink.API`.
-3. **No rompas funcionalidad existente:** Conserva el comportamiento de `Roles.Admin` en los endpoints existentes, los behaviors de MediatR (`LoggingBehavior`, `AuthorizationBehavior`, `ValidationBehavior`, `TransactionBehavior`) y `ApiExceptionHandler`.
+Resolver el `409 Conflict` haciendo que **todo usuario que no esté registrado en una empresa específica reciba por defecto el `tenant_id` de PsyLink** al crearse/registrarse, manteniendo intacta la arquitectura por *features* en .NET 10 (`Domain`, `Application`, `Infrastructure`, `API`), `MediatR`, `FluentValidation`, `AuthorizationBehavior` y `TransactionBehavior`.
 
 ---
 
-## Alcance funcional requerido
+## Reglas de Negocio a Implementar
 
-### 1. Extracción segura de identidad desde JWT (`ICurrentUserService` / Repositorio)
+1. **Tenant por defecto de PsyLink:**
+   - Si el comando/request de creación o registro de usuario **no especifica** un `TenantId` de empresa (o viene `null` / `Guid.Empty`), el sistema debe asignar **por defecto el `tenant_id` de PsyLink** (`DefaultTenantId` / tenant raíz o institucional de PsyLink).
+   - Solo lanzar `ConflictException` (`409`) si el `TenantId` explícitamente solicitado **no existe** o está inactivo, o si la configuración del tenant por defecto de PsyLink no existe en la base de datos / configuración del sistema.
 
-* Obtener siempre el `UserId` (y `TenantId` si aplica) del usuario autenticado desde `ICurrentUserService` (construido a partir de los claims del JWT).
-* **Nunca** aceptar un `psychologistId` o `userId` arbitrario desde el cuerpo de la petición o query string para suplantar a otro psicólogo.
-* En el repositorio de psicólogos (`IPsychologistRepository` / implementación), asegurar que exista un método para consultar el perfil del psicólogo por `userId` (respetando el `tenant_id` o filtros globales de `ApplicationDbContext` según corresponda).
+2. **Validación de existencia del Tenant:**
+   - Si se proporciona un `TenantId` de empresa, verificar que exista en `tenants` (y que esté activo si aplica la regla de negocio del proyecto).
+   - Si no se proporciona `TenantId`, resolver el `tenant_id` de PsyLink (desde configuración `appsettings` / constante de dominio/infraestructura o consulta del tenant de PsyLink en BD) y asignarlo a `user.TenantId`.
 
-### 2. Endpoint `GET /psychologists/me` (`PsyLink.API` + `PsyLink.Application`)
-
-* Crear la Query y Handler correspondientes (por ejemplo `GetCurrentPsychologistProfileQuery` / `GetCurrentPsychologistProfileHandler` o reutilizando el mapeo de `PsychologistDetailResponseDto` / DTO de perfil del psicólogo).
-* Resolver `currentUser.UserId` desde el JWT:
-  * Si el usuario autenticado no tiene `UserId` válido o no tiene un perfil de `Psychologist` asociado, lanzar la excepción correspondiente (`NotFoundException` o `ForbiddenException` según la convención del proyecto, evitando `500`).
-  * Respetar el aislamiento multi-tenant (`TenantId`).
-* Exponer `GET /psychologists/me` en `PsychologistsController` protegido con `[Authorize(Roles = Roles.Psychologist)]` (o incluyendo los roles que correspondan según el diseño del proyecto), documentando sus `ProducesResponseType`.
-
-### 3. Autorización segura en horarios de psicólogo (`Schedules`)
-
-* En `PsychologistsController`:
-  * Revisar `CreateSchedule` (`[HttpPost("{psychologistId:guid}/schedules")]`): permitir `Roles.Admin + "," + Roles.Psychologist` si el psicólogo debe poder crear sus propios bloques de horario.
-  * Revisar `GetSchedules` (`[HttpGet("{psychologistId:guid}/schedules")]`): incluir `Roles.Psychologist` junto con `Roles.Admin + "," + Roles.Patient` si el psicólogo consulta su propia agenda semanal.
-* En los handlers (`CreateWorkScheduleHandler` y `GetWorkSchedulesHandler` o validadores/reglas de autorización):
-  * Si `currentUser.RoleName == RoleNames.Psychologist`: verificar que el `Psychologist` correspondiente a `psychologistId` pertenezca realmente a `currentUser.UserId` (y al mismo `TenantId`); si no coincide, lanzar `ForbiddenException` (`403 Forbidden`).
-  * Si `currentUser.RoleName == RoleNames.Admin`: mantener la validación de que el psicólogo pertenezca al `TenantId` del administrador autenticado.
+3. **Consistencia con Global Query Filters y `IsOwner`:**
+   - Revisar cómo `ApplicationDbContext` aplica los *Global Query Filters* sobre `users` y `tenants` durante `CreateUserCommand` (por ejemplo, cuando `tenant_id` era `null` o venía de un contexto distinto).
+   - Mantener `is_owner` en `false` por defecto al crear un usuario normal, a menos que el flujo explícitamente indique lo contrario.
 
 ---
 
-## Seguridad y Casos Borde
+## Tareas para Copilot
 
-* Token JWT ausente, inválido o expirado -> `401 Unauthorized`.
-* Usuario autenticado con otro rol (por ejemplo `Patient` intentando llamar a `GET /psychologists/me`) o psicólogo intentando operar sobre el `psychologistId` de otro psicólogo -> `403 Forbidden`.
-* Usuario con rol `Psychologist` sin registro en `psychologists` o `Guid.Empty` -> error controlado (`403` / `404`), nunca `500`.
-* Aislamiento entre tenants: un usuario de un tenant no debe acceder a datos de otro tenant.
+1. **Inspeccionar el flujo actual de creación de usuario:**
+   - Revisa `CreateUserCommand`, `CreateUserHandler`, `CreateUserValidator` (si existe), `UsersController`, `ICurrentUserService` y `ApplicationDbContext`.
+   - Localiza exactamente dónde se lanza `"No está configurado el tenant predeterminado para el registro público."` y por qué ocurre.
+
+2. **Definir y resolver el `tenant_id` de PsyLink por defecto:**
+   - Revisa si ya existe un `Tenant` de PsyLink sembrado/creado en la base de datos o migraciones (`SeedData`, `Configurations`, `appsettings.json`, `appsettings.Development.json`).
+   - Si se configura vía `appsettings` (ej. `PsyLink:DefaultTenantId` o `TenantSettings:DefaultTenantId`), agrégala en `appsettings.json` / `appsettings.Development.json` y en la clase de opciones tipadas (`IOptions<...>`), y/o resuélvela de forma segura desde la base de datos sin romper entornos de prueba.
+   - Asegúrate de que `user.TenantId` quede asignado con ese GUID antes de guardar en `users` (y de que coincida con el filtro de `ApplicationDbContext`).
+
+3. **Verificar y corregir validaciones y excepciones:**
+   - Revisa si `FluentValidation` o el handler bloquean `TenantId` nulo/vacío o exigen un `LinkToken` cuando no corresponde; ajusta solo lo necesario para que el registro/creación sin empresa asigne el `tenant_id` de PsyLink.
+   - Verifica que `ConflictException` (`409`) siga funcionando en casos reales de conflicto (por ejemplo, email duplicado o tenant explícito inexistente).
+
+4. **Compilación y verificación:**
+   - Ejecuta `dotnet build` y confirma que compila con `0` errores.
+   - Resume qué archivos modificaste y cómo queda resuelto el `409` al crear un usuario sin empresa.
 
 ---
 
-## Verificación Obligatoria al Finalizar
+## Restricciones
 
-1. Ejecuta `dotnet build` en la solución y confirma que compile con código `0` y sin errores.
-2. Resume claramente:
-   * Archivos creados y modificados.
-   * Cómo queda el flujo de obtención del `PsychologistId` desde el JWT (`GET /psychologists/me` -> uso del `psychologistId` en frontend/cliente).
-   * Reglas de autorización aplicadas en `PsychologistsController` y en los handlers de `Schedules`.
+- No romper `TransactionBehavior`, `ValidationBehavior`, `AuthorizationBehavior` ni `LoggingBehavior`.
+- Respetar nombres de columnas y convenciones de EF Core / PostgreSQL del proyecto (`user_id`, `tenant_id`, `is_owner`, etc.).
+- No exponer secretos ni claves en código o configuración.

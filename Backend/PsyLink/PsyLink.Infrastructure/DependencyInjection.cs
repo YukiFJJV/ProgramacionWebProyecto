@@ -9,6 +9,7 @@ using PsyLink.Infrastructure.Persistence;
 using PsyLink.Infrastructure.Repositories.Identity;
 using PsyLink.Infrastructure.Repositories.Clinical;
 using PsyLink.Infrastructure.Repositories.Pharmacy;
+using PsyLink.Infrastructure.Repositories.Tickets;
 using PsyLink.Infrastructure.Security;
 using PsyLink.Infrastructure.Services;
 using PsyLink.Application.Common.Interfaces;
@@ -39,6 +40,7 @@ public static class DependencyInjection
 
         // IDENTITY REPOSITORIES
         services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddScoped<ITicketRepository, TicketRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IAppointmentRepository, AppointmentRepository>();
 

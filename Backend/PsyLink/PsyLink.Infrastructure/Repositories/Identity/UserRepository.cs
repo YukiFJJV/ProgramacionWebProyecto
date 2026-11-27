@@ -77,6 +77,16 @@ public sealed class UserRepository : IUserRepository
                 cancellationToken);
     }
 
+    public async Task<IReadOnlyList<User>> GetByTenantIdIgnoringQueryFiltersAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Users
+            .IgnoreQueryFilters()
+            .Where(user => user.TenantId == tenantId)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<(IReadOnlyList<User> Items, int TotalCount)> SearchByTenantAsync(
         Guid tenantId,
         string? search,

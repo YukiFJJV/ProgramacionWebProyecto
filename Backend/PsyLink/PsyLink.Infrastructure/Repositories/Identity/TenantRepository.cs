@@ -66,6 +66,31 @@ public sealed class TenantRepository : ITenantRepository
                 cancellationToken);
     }
 
+    public Task<Tenant?> GetByIdIgnoringQueryFiltersAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Tenants
+            .IgnoreQueryFilters()
+            .Include(tenant => tenant.Phone)
+            .FirstOrDefaultAsync(
+                tenant => tenant.TenantId == tenantId,
+                cancellationToken);
+    }
+
+    public Task<Tenant?> GetByNameIgnoringQueryFiltersAsync(
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedName = name.Trim().ToLower();
+        return _context.Tenants
+            .IgnoreQueryFilters()
+            .Include(tenant => tenant.Phone)
+            .FirstOrDefaultAsync(
+                tenant => tenant.Name.ToLower() == normalizedName,
+                cancellationToken);
+    }
+
     public Task<Tenant?> GetByLinkTokenAsync(
         string linkToken,
         CancellationToken cancellationToken = default)
@@ -149,5 +174,14 @@ public sealed class TenantRepository : ITenantRepository
     {
         _context.Tenants.Update(tenant);
 
+    }
+
+    public Task DeleteAsync(
+        Tenant tenant,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _context.Tenants.Remove(tenant);
+        return Task.CompletedTask;
     }
 }

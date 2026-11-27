@@ -1,0 +1,51 @@
+@baseUrl = http://localhost:5220
+@userToken = replace-with-user-jwt
+@adminToken = replace-with-admin-jwt
+@tenantId = replace-with-inactive-tenant-guid
+@ticketId = replace-with-ticket-guid
+
+### Create an inactive tenant as USER
+POST {{baseUrl}}/tenants
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Example Clinic",
+  "email": "contact@example.com",
+  "phoneNumber": "99998888",
+  "rtn": "08011999123456"
+}
+
+### Create a review ticket as USER
+POST {{baseUrl}}/tickets
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "tenant_id": "{{tenantId}}",
+  "detalles": "Solicito aprobación del tenant Example Clinic."
+}
+
+### Get a ticket as its requester or an administrator
+GET {{baseUrl}}/tickets/{{ticketId}}
+Authorization: Bearer {{userToken}}
+
+### Approve a ticket as ADMIN or SUPER_ADMIN
+PATCH {{baseUrl}}/tickets/{{ticketId}}/review
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "estado_ticket": "Aprobado",
+  "detalles": "Documentación revisada y aprobada."
+}
+
+### Deny a ticket as ADMIN or SUPER_ADMIN
+PATCH {{baseUrl}}/tickets/{{ticketId}}/review
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "estado_ticket": "Denegado",
+  "detalles": "No se pudo validar la solicitud."
+}

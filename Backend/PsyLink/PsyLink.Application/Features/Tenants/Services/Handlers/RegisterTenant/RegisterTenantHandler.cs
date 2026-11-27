@@ -10,7 +10,9 @@ using PsyLink.Domain.Identity;
 
 namespace PsyLink.Application.Features.Tenants.Services.Handlers.RegisterTenant;
 
-public sealed class RegisterTenantHandler(ITenantRepository tenantRepository)
+public sealed class RegisterTenantHandler(
+    ITenantRepository tenantRepository,
+    ICurrentUserService currentUser)
     : IRequestHandler<RegisterTenantCommand, TenantResponseDto>
 {
     private const string LinkTokenRandomCharacters = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -20,6 +22,13 @@ public sealed class RegisterTenantHandler(ITenantRepository tenantRepository)
         RegisterTenantCommand request,
         CancellationToken cancellationToken)
     {
+        if (!currentUser.IsAuthenticated ||
+            currentUser.RoleName is not (RoleNames.User or RoleNames.Admin or RoleNames.SuperAdmin))
+        {
+            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                "La operación requiere un usuario o administrador autenticado.");
+        }
+
         if (await tenantRepository.ExistsByNameAsync(request.Name, cancellationToken: cancellationToken))
         {
             throw new PsyLink.Application.Common.Exceptions.ConflictException(
@@ -55,7 +64,7 @@ public sealed class RegisterTenantHandler(ITenantRepository tenantRepository)
             LinkTokenValidTo = linkTokenValidFrom.AddDays(30),
             PhoneId = phone?.PhoneId,
             Phone = phone,
-            Active = true
+            Active = currentUser.RoleName != RoleNames.User
         };
 
         await tenantRepository.AddAsync(tenant, cancellationToken);

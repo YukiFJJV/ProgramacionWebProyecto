@@ -13,12 +13,14 @@ namespace PsyLink.API.Controllers;
 [Route("tenants")]
 public sealed class TenantsController(ISender mediator) : ControllerBase
 {
-    [AllowAnonymous]
     [HttpPost]
+    [Authorize(Roles = Roles.User + "," + Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Register a tenant")]
-    [EndpointDescription("Creates an active tenant using the supplied company contact details.")]
+    [EndpointDescription("Creates an inactive tenant for USER requests and an active tenant for administrators.")]
     [ProducesResponseType<TenantResponseDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<TenantResponseDto>> Create(
         [FromBody] TenantCreateRequestDto request,

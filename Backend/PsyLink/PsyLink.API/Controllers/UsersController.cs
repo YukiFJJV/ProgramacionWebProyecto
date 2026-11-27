@@ -17,7 +17,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [HttpPost]
     [AllowAnonymous]
     [EndpointSummary("Create a user")]
-    [EndpointDescription("Creates a public patient account using a valid tenant registration link, or creates a user in the authenticated administrator's tenant.")]
+    [EndpointDescription("Creates a public patient account in the configured default tenant, or creates a user in the authenticated administrator's tenant.")]
     [ProducesResponseType<UserResponseDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]

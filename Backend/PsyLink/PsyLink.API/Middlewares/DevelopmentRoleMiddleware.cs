@@ -13,7 +13,7 @@ public sealed class DevelopmentRoleMiddleware(RequestDelegate next)
         {
             [Roles.SuperAdmin] = (Roles.SuperAdmin, "71d10ee2-e87e-49dd-8d2c-f04d104aacf8"),
             [Roles.Admin] = (Roles.Admin, "8c1aeefe-de23-4f29-bfdb-d07e27860636"),
-            ["USER"] = ("USER", "0ad2e08d-c145-4949-8720-b4a11f286bb7"),
+            [Roles.User] = (Roles.User, "0ad2e08d-c145-4949-8720-b4a11f286bb7"),
             [Roles.Psychologist] = (Roles.Psychologist, "7c97e41d-f5e6-454d-865f-2878e0013f4b"),
             [Roles.Patient] = (Roles.Patient, "15949e08-c62-4529-a2a1-f41bf96b59dd")
         };

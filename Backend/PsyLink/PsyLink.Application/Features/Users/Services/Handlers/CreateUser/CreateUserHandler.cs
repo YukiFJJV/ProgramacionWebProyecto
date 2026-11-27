@@ -13,9 +13,12 @@ public sealed class CreateUserHandler(
     ITenantRepository tenantRepository,
     IPasswordHasher passwordHasher,
     ICurrentUserService currentUser,
-    IRoleSettings roleSettings)
+    IRoleSettings roleSettings,
+    IPublicRegistrationSettings publicRegistrationSettings)
     : IRequestHandler<CreateUserCommand, UserResponseDto>
 {
+    private const string DefaultTenantName = "PsyLink";
+
     public async Task<UserResponseDto> Handle(
         CreateUserCommand request,
         CancellationToken cancellationToken)
@@ -26,18 +29,45 @@ public sealed class CreateUserHandler(
         }
 
         var isCompanyAdmin = currentUser.IsAuthenticated
-            && currentUser.RoleName == RoleNames.Admin
-            && currentUser.TenantId is not null;
+            && currentUser.RoleName == RoleNames.Admin;
 
         Tenant tenant;
+        if (isCompanyAdmin)
+        {
+            var tenantId = currentUser.TenantId is Guid adminTenantId && adminTenantId != Guid.Empty
+                ? adminTenantId
+                : throw new Common.Exceptions.ForbiddenException(
+                    "El administrador autenticado no tiene un tenant válido.");
+
+            tenant = await tenantRepository.GetByIdAsync(tenantId, cancellationToken)
+                ?? throw new Common.Exceptions.NotFoundException($"No se encontró la empresa {tenantId}.");
+        }
+        else
+        {
+            tenant = publicRegistrationSettings.DefaultTenantId is Guid defaultTenantId
+                && defaultTenantId != Guid.Empty
+                    ? await tenantRepository.GetByIdIgnoringQueryFiltersAsync(
+                        defaultTenantId,
+                        cancellationToken)
+                        ?? throw new Common.Exceptions.ConflictException(
+                            "El tenant predeterminado configurado no existe.")
+                    : await tenantRepository.GetByNameIgnoringQueryFiltersAsync(
+                        DefaultTenantName,
+                        cancellationToken)
+                        ?? throw new Common.Exceptions.ConflictException(
+                            "No se encontró el tenant predeterminado de PsyLink.");
+
+            if (!tenant.Active)
+            {
+                throw new Common.Exceptions.ConflictException(
+                    "El tenant predeterminado configurado no está activo.");
+            }
+        }
+
         Role role;
 
         if (isCompanyAdmin)
         {
-            var tenantId = currentUser.TenantId!.Value;
-            tenant = await tenantRepository.GetByIdAsync(tenantId, cancellationToken)
-                ?? throw new Common.Exceptions.NotFoundException($"No se encontró la empresa {tenantId}.");
-
             if (request.User.RoleId is null)
             {
                 role = await userRepository.GetRoleByIdAsync(roleSettings.PatientRoleId, cancellationToken)
@@ -56,24 +86,15 @@ public sealed class CreateUserHandler(
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(request.User.LinkToken))
+            if (!string.Equals(tenant.Name, DefaultTenantName, StringComparison.OrdinalIgnoreCase))
             {
-                throw new Common.Exceptions.BusinessRuleException(
-                    "El token de registro de la empresa es obligatorio.");
-            }
-
-            tenant = await tenantRepository.GetByLinkTokenAsync(
-                    request.User.LinkToken,
-                    cancellationToken)
-                ?? throw new Common.Exceptions.NotFoundException(
-                    "No se encontró un enlace de registro con ese token.");
-
-            var linkStatus = tenant.GetRegistrationLinkStatus(DateTimeOffset.UtcNow);
-            if (linkStatus != TenantRegistrationLinkStatus.Valid)
-            {
-                throw new Common.Exceptions.BusinessRuleException(
-                    TenantRegistrationLinkStatusMessages.GetMessage(linkStatus)
-                    ?? "El enlace de registro no es válido.");
+                var linkStatus = tenant.GetRegistrationLinkStatus(DateTimeOffset.UtcNow);
+                if (linkStatus != TenantRegistrationLinkStatus.Valid)
+                {
+                    throw new Common.Exceptions.BusinessRuleException(
+                        TenantRegistrationLinkStatusMessages.GetMessage(linkStatus)
+                        ?? "El enlace de registro no es válido.");
+                }
             }
 
             role = await userRepository.GetRoleByIdAsync(roleSettings.PatientRoleId, cancellationToken)

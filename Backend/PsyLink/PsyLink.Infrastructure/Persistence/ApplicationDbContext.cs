@@ -5,6 +5,7 @@ using PsyLink.Domain.Identity;
 using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Pharmacy;
 using PsyLink.Domain.Billing;
+using PsyLink.Domain.Tickets;
 using PsyLink.Application.Common.Interfaces;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Common;
@@ -59,6 +60,7 @@ public class ApplicationDbContext : DbContext, IUnitOfWork
     public DbSet<FiscalAuthorization> FiscalAuthorizations => Set<FiscalAuthorization>();
     public DbSet<PaymentHistory> PaymentHistories => Set<PaymentHistory>();
     public DbSet<PaymentMethod> PaymentMethods => Set<PaymentMethod>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -92,6 +94,8 @@ public class ApplicationDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<BillDetail>()
             .HasQueryFilter(entity => _tenantId == null || entity.TenantId == _tenantId);
         modelBuilder.Entity<FiscalAuthorization>()
+            .HasQueryFilter(entity => _tenantId == null || entity.TenantId == _tenantId);
+        modelBuilder.Entity<Ticket>()
             .HasQueryFilter(entity => _tenantId == null || entity.TenantId == _tenantId);
     }
 

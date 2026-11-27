@@ -17,6 +17,7 @@ public class User
 
     /// <summary>Columna nueva (no está en el ER original): HU-22 valida que el usuario esté activo.</summary>
     public bool Active { get; set; } = true;
+    public bool IsOwner { get; set; }
 
     public Tenant? Tenant { get; set; }
     public PhoneNumber? Phone { get; set; }

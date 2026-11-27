@@ -2,11 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using PsyLink.Application.Features.Tenants.Services;
 using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Features.Users.Services.Commands;
+using PsyLink.Application.Features.Users.Services.Handlers.CreateUser;
 using PsyLink.Application.Features.Users.Validators;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 using PsyLink.Infrastructure.Persistence;
 using PsyLink.Infrastructure.Repositories.Identity;
+using PsyLink.Infrastructure.Security;
 using Xunit;
 
 namespace PsyLink.Tests;
@@ -82,33 +84,9 @@ public sealed class TenantRegistrationLinkTests
     }
 
     [Fact]
-    public async Task PublicUserRegistration_RequiresAWellFormedLinkToken()
+    public async Task UserCreationValidation_DoesNotRequireARegistrationLink()
     {
-        var validator = new CreateUserValidator(
-            new TestUserRepository(),
-            new TestCurrentUser(null));
-        var user = new UserCreateRequestDto
-        {
-            Email = "person@example.com",
-            Password = "Password1",
-            FirstName = "Test",
-            LastName = "User"
-        };
-
-        var missingToken = await validator.ValidateAsync(new CreateUserCommand(user));
-        Assert.Contains(missingToken.Errors, error => error.PropertyName == "User.LinkToken");
-
-        var malformedToken = await validator.ValidateAsync(
-            new CreateUserCommand(user with { LinkToken = "invalid-token" }));
-        Assert.Contains(malformedToken.Errors, error => error.PropertyName == "User.LinkToken");
-    }
-
-    [Fact]
-    public async Task CompanyAdminUserCreation_DoesNotRequireARegistrationLink()
-    {
-        var validator = new CreateUserValidator(
-            new TestUserRepository(),
-            new TestCurrentUser(Guid.NewGuid()));
+        var validator = new CreateUserValidator(new TestUserRepository());
         var command = new CreateUserCommand(new UserCreateRequestDto
         {
             Email = "person@example.com",
@@ -119,7 +97,94 @@ public sealed class TenantRegistrationLinkTests
 
         var result = await validator.ValidateAsync(command);
 
-        Assert.DoesNotContain(result.Errors, error => error.PropertyName == "User.LinkToken");
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(error => error.ErrorMessage)));
+    }
+
+    [Fact]
+    public async Task PublicUserRegistrationUsesConfiguredTenantWithoutRequestingLinkToken()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var tenantId = Guid.NewGuid();
+        var patientRoleId = Guid.NewGuid();
+        await using var context = CreateContext(databaseName, null);
+        context.Tenants.Add(new Tenant
+        {
+            TenantId = tenantId,
+            Name = "Example",
+            Active = true,
+            LinkToken = "psylink.exampleabcdefghij.com",
+            LinkTokenValidFrom = DateTimeOffset.UtcNow.AddMinutes(-1),
+            LinkTokenValidTo = DateTimeOffset.UtcNow.AddDays(30)
+        });
+        context.Roles.Add(new Role
+        {
+            RoleId = patientRoleId,
+            Name = RoleNames.Patient
+        });
+        await context.SaveChangesAsync();
+
+        var handler = new CreateUserHandler(
+            new UserRepository(context),
+            new TenantRepository(context),
+            new PasswordHasher(),
+            new TestCurrentUser(null),
+            new TestRoleSettings(patientRoleId),
+            new TestPublicRegistrationSettings(tenantId));
+
+        var result = await handler.Handle(
+            new CreateUserCommand(new UserCreateRequestDto
+            {
+                Email = "person@example.com",
+                Password = "Password1",
+                FirstName = "Test",
+                LastName = "User"
+            }),
+            CancellationToken.None);
+
+        Assert.Equal(tenantId, result.TenantId);
+        Assert.Equal(RoleNames.Patient, result.Role.Name);
+    }
+
+    [Fact]
+    public async Task PublicUserRegistrationDefaultsToPsyLinkTenantWithoutRegistrationLink()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var tenantId = Guid.NewGuid();
+        var patientRoleId = Guid.NewGuid();
+        await using var context = CreateContext(databaseName, null);
+        context.Tenants.Add(new Tenant
+        {
+            TenantId = tenantId,
+            Name = "PsyLink",
+            Active = true
+        });
+        context.Roles.Add(new Role
+        {
+            RoleId = patientRoleId,
+            Name = RoleNames.Patient
+        });
+        await context.SaveChangesAsync();
+
+        var handler = new CreateUserHandler(
+            new UserRepository(context),
+            new TenantRepository(context),
+            new PasswordHasher(),
+            new TestCurrentUser(null),
+            new TestRoleSettings(patientRoleId),
+            new TestPublicRegistrationSettings(null));
+
+        var result = await handler.Handle(
+            new CreateUserCommand(new UserCreateRequestDto
+            {
+                Email = "person@example.com",
+                Password = "Password1",
+                FirstName = "Test",
+                LastName = "User"
+            }),
+            CancellationToken.None);
+
+        Assert.Equal(tenantId, result.TenantId);
+        Assert.Equal(RoleNames.Patient, result.Role.Name);
     }
 
     [Fact]
@@ -168,6 +233,17 @@ public sealed class TenantRegistrationLinkTests
         public string? RoleName => tenantId.HasValue ? RoleNames.Admin : null;
     }
 
+    private sealed class TestRoleSettings(Guid patientRoleId) : IRoleSettings
+    {
+        public Guid PatientRoleId { get; } = patientRoleId;
+    }
+
+    private sealed class TestPublicRegistrationSettings(Guid? defaultTenantId)
+        : IPublicRegistrationSettings
+    {
+        public Guid? DefaultTenantId { get; } = defaultTenantId;
+    }
+
     private sealed class TestUserRepository : IUserRepository
     {
         public Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
@@ -187,6 +263,11 @@ public sealed class TenantRegistrationLinkTests
             Guid tenantId,
             CancellationToken cancellationToken = default)
             => Task.FromResult<User?>(null);
+
+        public Task<IReadOnlyList<User>> GetByTenantIdIgnoringQueryFiltersAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<User>>([]);
 
         public Task<(IReadOnlyList<User> Items, int TotalCount)> SearchByTenantAsync(
             Guid tenantId,

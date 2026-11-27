@@ -18,6 +18,10 @@ public interface IUserRepository
         Guid tenantId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<User>> GetByTenantIdIgnoringQueryFiltersAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default);
+
     Task<(IReadOnlyList<User> Items, int TotalCount)> SearchByTenantAsync(
         Guid tenantId,
         string? search,

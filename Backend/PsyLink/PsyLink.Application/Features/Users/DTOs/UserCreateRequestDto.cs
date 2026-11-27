@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace PsyLink.Application.Features.Users.DTOs;
 
 public sealed record UserCreateRequestDto
@@ -11,6 +9,4 @@ public sealed record UserCreateRequestDto
     public string? PhoneNumber { get; init; }
     public IReadOnlyList<string>? PhoneNumbers { get; init; }
     public Guid? RoleId { get; init; }
-    [JsonPropertyName("link_token")]
-    public string? LinkToken { get; init; }
 }

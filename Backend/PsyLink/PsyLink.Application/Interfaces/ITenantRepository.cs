@@ -12,6 +12,14 @@ public interface ITenantRepository
 
     Task<Tenant?> GetByIdAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+    Task<Tenant?> GetByIdIgnoringQueryFiltersAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default);
+
+    Task<Tenant?> GetByNameIgnoringQueryFiltersAsync(
+        string name,
+        CancellationToken cancellationToken = default);
+
     Task<Tenant?> GetByLinkTokenAsync(string linkToken, CancellationToken cancellationToken = default);
 
     Task<bool> ExistsByLinkTokenAsync(string linkToken, CancellationToken cancellationToken = default);
@@ -27,4 +35,6 @@ public interface ITenantRepository
         CancellationToken cancellationToken = default);
 
     Task UpdateAsync(Tenant tenant, CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(Tenant tenant, CancellationToken cancellationToken = default);
 }

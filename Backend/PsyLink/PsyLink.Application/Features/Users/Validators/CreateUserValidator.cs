@@ -1,8 +1,6 @@
 using FluentValidation;
 using PsyLink.Application.Features.Users.Services.Commands;
-using PsyLink.Application.Features.Tenants.Services;
 using PsyLink.Application.Interfaces;
-using PsyLink.Domain.Identity;
 
 namespace PsyLink.Application.Features.Users.Validators;
 
@@ -10,9 +8,7 @@ public sealed class CreateUserValidator : AbstractValidator<CreateUserCommand>
 {
     private const string PasswordPolicy = @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$";
 
-    public CreateUserValidator(
-        IUserRepository userRepository,
-        ICurrentUserService currentUser)
+    public CreateUserValidator(IUserRepository userRepository)
     {
         RuleFor(command => command.User).NotNull();
         RuleFor(command => command.User.Email)
@@ -35,16 +31,5 @@ public sealed class CreateUserValidator : AbstractValidator<CreateUserCommand>
             .NotEmpty()
             .Matches(PasswordPolicy)
             .WithMessage("La contraseña debe tener al menos 8 caracteres e incluir mayúscula, minúscula y número.");
-        RuleFor(command => command.User.LinkToken)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-            .MaximumLength(75)
-            .Matches(TenantRegistrationLinkToken.Pattern)
-            .WithMessage("El token del enlace de registro no tiene un formato válido.")
-            .When(command =>
-                !(currentUser.IsAuthenticated &&
-                    currentUser.RoleName == RoleNames.Admin &&
-                    currentUser.TenantId is not null) ||
-                command.User.LinkToken is not null);
     }
 }

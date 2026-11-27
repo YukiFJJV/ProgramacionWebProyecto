@@ -38,6 +38,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasColumnName("active")
             .IsRequired();
 
+        builder.Property(u => u.IsOwner)
+            .HasColumnName("is_owner")
+            .HasDefaultValue(false)
+            .IsRequired();
+
         // Claves foráneas
         builder.Property(u => u.TenantId)
             .HasColumnName("tenant_id");
