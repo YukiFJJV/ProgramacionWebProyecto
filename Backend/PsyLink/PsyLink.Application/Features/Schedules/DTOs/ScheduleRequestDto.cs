@@ -1,5 +1,6 @@
 namespace PsyLink.Application.Features.Schedules.DTOs;
 
+[System.Text.Json.Serialization.JsonConverter(typeof(WeekDayJsonConverter))]
 public enum WeekDay
 {
     Monday = 1,

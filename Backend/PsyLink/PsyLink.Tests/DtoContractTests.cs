@@ -8,6 +8,9 @@ using PsyLink.Application.Features.Authentication.DTOs;
 using PsyLink.Application.Features.Patients.DTOs;
 using PsyLink.Application.Features.Shared.DTOs;
 using PsyLink.Application.Features.PatientRecords.DTOs;
+using PsyLink.Application.Features.Schedules.DTOs;
+using PsyLink.Application.Features.Schedules.Services.Commands;
+using PsyLink.Application.Features.Schedules.Validators;
 
 namespace PsyLink.Tests;
 
@@ -137,5 +140,30 @@ public class DtoContractTests
         };
         var patientJson = JsonSerializer.Serialize(patient, options);
         Assert.Contains("\"birthDate\"", patientJson);
+    }
+
+    [Fact]
+    public void SchedulePayloadWithNumericWeekDayAndSecondsDeserializesAndValidates()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new WeekDayJsonConverter());
+        options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        options.Converters.Add(new TimeOnlyJsonConverter());
+
+        var schedule = JsonSerializer.Deserialize<ScheduleRequestDto>(
+            "{\"weekDay\":1,\"startsAt\":\"09:49:40\",\"endsAt\":\"19:49:44\"}",
+            options)
+            ?? throw new InvalidOperationException("The schedule payload did not deserialize.");
+
+        Assert.Equal(WeekDay.Monday, schedule.WeekDay);
+        Assert.Equal(new TimeOnly(9, 49, 40), schedule.StartsAt);
+        Assert.Equal(new TimeOnly(19, 49, 44), schedule.EndsAt);
+
+        var command = new CreateWorkScheduleCommand(Guid.NewGuid(), schedule);
+        var validation = new CreateWorkScheduleValidator().Validate(command);
+
+        Assert.True(
+            validation.IsValid,
+            string.Join("; ", validation.Errors.Select(error => error.ErrorMessage)));
     }
 }

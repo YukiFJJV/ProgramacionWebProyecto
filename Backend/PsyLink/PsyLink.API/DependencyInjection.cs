@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using PsyLink.Application.Interfaces;
+using PsyLink.Application.Features.Schedules.DTOs;
 using PsyLink.API.Authorization;
 using PsyLink.API.Middlewares;
 
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddControllers()
             .AddJsonOptions(options =>
             {
+                options.JsonSerializerOptions.Converters.Add(new WeekDayJsonConverter());
                 options.JsonSerializerOptions.Converters.Add(
                     new JsonStringEnumConverter(allowIntegerValues: false));
                 options.JsonSerializerOptions.Converters.Add(new TimeOnlyJsonConverter());

@@ -116,6 +116,11 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
         [FromBody] ScheduleRequestDto request,
         CancellationToken cancellationToken)
     {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new ValidationProblemDetails(ModelState));
+        }
+
         var result = await mediator.Send(
             new CreateWorkScheduleCommand(psychologistId, request),
             cancellationToken);
