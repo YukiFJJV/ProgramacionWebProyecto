@@ -20,29 +20,27 @@ public sealed class UpdatePatientProfileValidator : AbstractValidator<UpdatePati
         RuleFor(command => command.FirstName)
             .NotEmpty()
             .MaximumLength(100)
-            .When(command => command.FirstNameSpecified);
+            .When(command => command.FirstNameSpecified && command.FirstName is not null);
         RuleFor(command => command.LastName)
             .NotEmpty()
             .MaximumLength(100)
-            .When(command => command.LastNameSpecified);
+            .When(command => command.LastNameSpecified && command.LastName is not null);
         RuleFor(command => command.Email)
             .NotEmpty()
             .EmailAddress()
-            .When(command => command.EmailSpecified)
+            .When(command => command.EmailSpecified && command.Email is not null)
             .WithMessage("El correo electrónico no tiene un formato válido.");
         RuleFor(command => command.PhoneNumber)
             .Must(phone => phone is null || System.Text.RegularExpressions.Regex.IsMatch(
                 phone,
                 @"^\d{8}$"))
-            .When(command => command.PhoneNumberSpecified)
-            .WithMessage("El teléfono debe contener exactamente 8 dígitos o ser null para limpiarlo.");
+            .When(command => command.PhoneNumberSpecified && command.PhoneNumber is not null)
+            .WithMessage("El teléfono debe contener exactamente 8 dígitos.");
         RuleFor(command => command.BirthDate)
-            .NotNull()
-            .When(command => command.BirthDateSpecified);
-        RuleFor(command => command)
-            .Must(command =>
-                !command.BirthDateSpecified ||
-                command.BirthDate <= DateOnly.FromDateTime(DateTime.UtcNow))
+            .Must(birthDate =>
+                !birthDate.HasValue ||
+                birthDate.Value <= DateOnly.FromDateTime(DateTime.UtcNow))
+            .When(command => command.BirthDateSpecified)
             .WithMessage("La fecha de nacimiento no puede ser futura.");
     }
 }

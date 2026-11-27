@@ -13,13 +13,6 @@ public sealed class RescheduleAppointmentValidator : AbstractValidator<Reschedul
         {
             RuleFor(command => command.Update)
                 .Must(update =>
-                    update.PsychologistId.HasValue ||
-                    update.DateAt.HasValue ||
-                    update.StartsAt.HasValue ||
-                    update.EndsAt.HasValue)
-                .WithMessage("Debe proporcionar al menos un cambio para la cita.");
-            RuleFor(command => command.Update)
-                .Must(update =>
                     !update.StartsAt.HasValue ||
                     !update.EndsAt.HasValue ||
                     update.EndsAt > update.StartsAt)

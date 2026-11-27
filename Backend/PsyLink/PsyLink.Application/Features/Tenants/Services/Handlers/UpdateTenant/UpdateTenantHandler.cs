@@ -44,33 +44,21 @@ public sealed class UpdateTenantHandler(
             tenant.Name = request.Name.Trim();
         }
 
-        if (request.EmailSpecified)
+        if (request.EmailSpecified && request.Email is not null)
         {
-            tenant.Email = string.IsNullOrWhiteSpace(request.Email)
-                ? null
-                : request.Email.Trim();
+            tenant.Email = request.Email.Trim();
         }
 
-        if (request.RtnSpecified)
+        if (request.RtnSpecified && request.Rtn is not null)
         {
-            tenant.Rtn = string.IsNullOrWhiteSpace(request.Rtn)
-                ? null
-                : request.Rtn.Trim();
+            tenant.Rtn = request.Rtn.Trim();
         }
 
-        if (request.PhoneSpecified)
+        if (request.PhoneSpecified && request.Phone is not null)
         {
-            if (string.IsNullOrWhiteSpace(request.Phone))
-            {
-                tenant.Phone = null;
-                tenant.PhoneId = null;
-            }
-            else
-            {
-                tenant.Phone ??= new PhoneNumber { PhoneId = Guid.NewGuid() };
-                tenant.Phone.Number = request.Phone.Trim();
-                tenant.PhoneId = tenant.Phone.PhoneId;
-            }
+            tenant.Phone ??= new PhoneNumber { PhoneId = Guid.NewGuid() };
+            tenant.Phone.Number = request.Phone.Trim();
+            tenant.PhoneId = tenant.Phone.PhoneId;
         }
 
         if (request.Active.HasValue)

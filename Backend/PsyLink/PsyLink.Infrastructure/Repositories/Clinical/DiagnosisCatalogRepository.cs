@@ -19,7 +19,6 @@ public sealed class DiagnosisCatalogRepository : IDiagnosisCatalogRepository
         CancellationToken cancellationToken = default)
     {
         return _context.DiagnosisCatalog
-            .AsNoTracking()
             .FirstOrDefaultAsync(
                 d => d.DiagnosisId == diagnosisId,
                 cancellationToken);
@@ -33,7 +32,6 @@ public sealed class DiagnosisCatalogRepository : IDiagnosisCatalogRepository
         CancellationToken cancellationToken = default)
     {
         var query = _context.DiagnosisCatalog
-            .AsNoTracking()
             .Where(diagnosis => diagnosis.IsActive);
 
         if (!string.IsNullOrWhiteSpace(search))

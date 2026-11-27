@@ -4,6 +4,7 @@ using MediatR;
 using PsyLink.Application.Features.Tenants.DTOs;
 using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Features.Tenants.Services.Commands;
+using PsyLink.Application.Features.Tenants.Services;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -12,6 +13,9 @@ namespace PsyLink.Application.Features.Tenants.Services.Handlers.RegisterTenant;
 public sealed class RegisterTenantHandler(ITenantRepository tenantRepository)
     : IRequestHandler<RegisterTenantCommand, TenantResponseDto>
 {
+    private const string LinkTokenRandomCharacters = "abcdefghijklmnopqrstuvwxyz0123456789";
+    private const int LinkTokenRandomLength = 10;
+
     public async Task<TenantResponseDto> Handle(
         RegisterTenantCommand request,
         CancellationToken cancellationToken)
@@ -36,12 +40,19 @@ public sealed class RegisterTenantHandler(ITenantRepository tenantRepository)
                 PhoneId = Guid.NewGuid(),
                 Number = request.PhoneNumber.Trim()
             };
+        var linkTokenValidFrom = DateTimeOffset.UtcNow;
         var tenant = new Tenant
         {
             TenantId = Guid.NewGuid(),
             Name = request.Name.Trim(),
             Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
             Rtn = string.IsNullOrWhiteSpace(request.Rtn) ? null : request.Rtn.Trim(),
+            LinkToken = await TenantRegistrationLinkToken.GenerateUniqueAsync(
+                request.Name,
+                tenantRepository,
+                cancellationToken),
+            LinkTokenValidFrom = linkTokenValidFrom,
+            LinkTokenValidTo = linkTokenValidFrom.AddDays(30),
             PhoneId = phone?.PhoneId,
             Phone = phone,
             Active = true
@@ -61,6 +72,9 @@ public sealed class RegisterTenantHandler(ITenantRepository tenantRepository)
                     PhoneId = tenant.Phone.PhoneId,
                     PhoneNumber = tenant.Phone.Number
                 },
-            tenant.Active);
+            tenant.Active,
+            tenant.LinkToken,
+            tenant.LinkTokenValidFrom,
+            tenant.LinkTokenValidTo);
     }
 }

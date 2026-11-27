@@ -63,7 +63,6 @@ public sealed class AppointmentRepository : IAppointmentRepository
         CancellationToken cancellationToken = default)
     {
         var query = _context.Appointments
-            .AsNoTracking()
             .Where(a =>
                 a.PsychologistId == psychologistId &&
                 a.DateAt == dateAt &&
@@ -88,7 +87,6 @@ public sealed class AppointmentRepository : IAppointmentRepository
             CancellationToken cancellationToken = default)
     {
         return await DisplayQuery()
-            .AsNoTracking()
             .Where(a =>
                 a.PsychologistId == psychologistId &&
                 a.DateAt >= dateFrom &&
@@ -114,7 +112,6 @@ public sealed class AppointmentRepository : IAppointmentRepository
             CancellationToken cancellationToken = default)
     {
         var query = DisplayQuery()
-            .AsNoTracking()
             .Where(a =>
                 a.TenantId == tenantId &&
                 a.Status != AppointmentStatus.Cancelled);
@@ -178,7 +175,6 @@ public sealed class AppointmentRepository : IAppointmentRepository
             CancellationToken cancellationToken = default)
     {
         return await DisplayQuery()
-            .AsNoTracking()
             .Where(a =>
                 a.PatientId == patientId &&
                 a.TenantId == tenantId)
@@ -194,7 +190,6 @@ public sealed class AppointmentRepository : IAppointmentRepository
         CancellationToken cancellationToken = default)
     {
         var latestAppointment = await _context.Appointments
-            .AsNoTracking()
             .Where(a =>
                 a.PatientId == patientId &&
                 a.TenantId == tenantId &&

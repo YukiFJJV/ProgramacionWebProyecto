@@ -22,7 +22,6 @@ public sealed class SpecialtyRepository : ISpecialtyRepository
         var normalizedName = name.Trim().ToLower();
 
         var query = _context.Specialties
-            .AsNoTracking()
             .Where(s => s.SpecialtyName.ToLower() == normalizedName);
 
         if (excludingSpecialtyId.HasValue)

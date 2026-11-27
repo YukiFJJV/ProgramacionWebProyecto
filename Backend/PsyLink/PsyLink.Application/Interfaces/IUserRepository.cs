@@ -41,6 +41,13 @@ public interface IUserRepository
         Guid excludingUserId,
         CancellationToken cancellationToken = default);
 
+    Task<bool> ExistsByEmailInTenantAsync(
+        string email,
+        Guid tenantId,
+        Guid excludingUserId,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(User user, CancellationToken cancellationToken = default);
 
+    Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }

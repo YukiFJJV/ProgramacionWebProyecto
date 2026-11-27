@@ -1,3 +1,5 @@
+using PsyLink.Application.Features.Laboratories.DTOs;
+
 namespace PsyLink.Application.Features.Prescriptions.DTOs;
 
 public class MedicationResponseDto

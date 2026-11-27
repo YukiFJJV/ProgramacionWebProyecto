@@ -71,7 +71,6 @@ public sealed class PatientRecordRepository : IPatientRecordRepository
         CancellationToken cancellationToken = default)
     {
         return _context.PatientRecords
-            .AsNoTracking()
             .AnyAsync(
                 r => r.PatientId == patientId &&
                      r.TenantId == tenantId,

@@ -27,7 +27,8 @@ public sealed class UpdateSpecialtyHandler(
         var specialty = await specialtyRepository.GetByIdAsync(request.SpecialtyId, cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró la especialidad {request.SpecialtyId}.");
 
-        if (await specialtyRepository.ExistsByNameAsync(
+        if (request.SpecialtyName is not null &&
+            await specialtyRepository.ExistsByNameAsync(
                 request.SpecialtyName,
                 request.SpecialtyId,
                 cancellationToken))
@@ -36,7 +37,7 @@ public sealed class UpdateSpecialtyHandler(
                 "Ya existe una especialidad con ese nombre.");
         }
 
-        specialty.SpecialtyName = request.SpecialtyName;
+        specialty.SpecialtyName = request.SpecialtyName ?? specialty.SpecialtyName;
         await specialtyRepository.UpdateAsync(specialty, cancellationToken);
 
         return new SpecialtyResponseDto

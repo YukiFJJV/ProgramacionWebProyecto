@@ -41,11 +41,20 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.LinkToken)
             .HasColumnName("link_token");
 
+        builder.Property(t => t.LinkTokenValidFrom)
+            .HasColumnName("link_token_valid_from");
+
+        builder.Property(t => t.LinkTokenValidTo)
+            .HasColumnName("link_token_valid_to");
+
         // Restricciones de unicidad
         builder.HasIndex(t => t.Name)
             .IsUnique();
 
         builder.HasIndex(t => t.Rtn)
+            .IsUnique();
+
+        builder.HasIndex(t => t.LinkToken)
             .IsUnique();
     }
 }

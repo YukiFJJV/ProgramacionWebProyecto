@@ -12,6 +12,10 @@ public interface ITenantRepository
 
     Task<Tenant?> GetByIdAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+    Task<Tenant?> GetByLinkTokenAsync(string linkToken, CancellationToken cancellationToken = default);
+
+    Task<bool> ExistsByLinkTokenAsync(string linkToken, CancellationToken cancellationToken = default);
+
     Task<Tenant?> GetFirstActiveAsync(CancellationToken cancellationToken = default);
 
     Task<(IReadOnlyList<Tenant> Tenants, int TotalCount)> SearchAsync(

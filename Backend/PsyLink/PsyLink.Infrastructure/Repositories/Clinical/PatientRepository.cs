@@ -47,6 +47,20 @@ public sealed class PatientRepository : IPatientRepository
                 cancellationToken);
     }
 
+    public Task<Patient?> GetByIdForTenantAssignmentAsync(
+        Guid patientId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Patients
+            .Include(patient => patient.User)
+                .ThenInclude(user => user.Role)
+            .Include(patient => patient.User)
+                .ThenInclude(user => user.Phone)
+            .FirstOrDefaultAsync(
+                patient => patient.PatientId == patientId,
+                cancellationToken);
+    }
+
     public Task<Patient?> GetByIdForPsychologistAsync(
         Guid patientId,
         Guid tenantId,
@@ -90,7 +104,6 @@ public sealed class PatientRepository : IPatientRepository
         CancellationToken cancellationToken = default)
     {
         return _context.Patients
-            .AsNoTracking()
             .AnyAsync(
                 p => p.UserId == userId,
                 cancellationToken);
@@ -188,7 +201,6 @@ public sealed class PatientRepository : IPatientRepository
                 .ThenInclude(user => user.Role)
             .Include(patient => patient.User)
                 .ThenInclude(user => user.Phone)
-            .AsNoTracking()
             .ToListAsync(cancellationToken);
 
         return (patients, totalCount);

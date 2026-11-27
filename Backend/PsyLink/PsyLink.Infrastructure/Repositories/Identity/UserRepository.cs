@@ -128,7 +128,6 @@ public sealed class UserRepository : IUserRepository
             .Include(user => user.Role)
             .Include(user => user.Phone)
             .Include(user => user.Phones)
-            .AsNoTracking()
             .ToListAsync(cancellationToken);
 
         return (users, totalCount);
@@ -139,7 +138,6 @@ public sealed class UserRepository : IUserRepository
         CancellationToken cancellationToken = default)
     {
         return _context.Roles
-            .AsNoTracking()
             .FirstOrDefaultAsync(
                 r => r.RoleId == roleId,
                 cancellationToken);
@@ -175,7 +173,6 @@ public sealed class UserRepository : IUserRepository
         var normalizedEmail = email.Trim().ToLower();
 
         return _context.Users
-            .AsNoTracking()
             .AnyAsync(
                 u => u.Email.ToLower() == normalizedEmail,
                 cancellationToken);
@@ -189,9 +186,25 @@ public sealed class UserRepository : IUserRepository
         var normalizedEmail = email.Trim().ToLower();
 
         return _context.Users
-            .AsNoTracking()
             .AnyAsync(
                 user => user.UserId != excludingUserId &&
+                    user.Email.ToLower() == normalizedEmail,
+                cancellationToken);
+    }
+
+    public Task<bool> ExistsByEmailInTenantAsync(
+        string email,
+        Guid tenantId,
+        Guid excludingUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLower();
+
+        return _context.Users
+            .IgnoreQueryFilters()
+            .AnyAsync(
+                user => user.TenantId == tenantId &&
+                    user.UserId != excludingUserId &&
                     user.Email.ToLower() == normalizedEmail,
                 cancellationToken);
     }
@@ -202,6 +215,11 @@ public sealed class UserRepository : IUserRepository
     {
         await _context.Users.AddAsync(user, cancellationToken);
 
+    }
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        return _context.SaveChangesAsync(cancellationToken);
     }
 
 }

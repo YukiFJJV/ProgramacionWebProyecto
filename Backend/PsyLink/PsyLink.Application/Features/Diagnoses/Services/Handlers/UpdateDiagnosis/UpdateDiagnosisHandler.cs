@@ -30,8 +30,17 @@ public sealed class UpdateDiagnosisHandler(
             throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el diagnóstico {request.DiagnosisId}.");
         }
 
-        diagnosis.Name = request.Diagnosis.Name.Trim();
-        diagnosis.Description = CreateDiagnosisHandler.NormalizeDescription(request.Diagnosis.Description);
+        if (request.Diagnosis.Name is not null)
+        {
+            diagnosis.Name = request.Diagnosis.Name.Trim();
+        }
+
+        if (request.Diagnosis.Description is not null)
+        {
+            diagnosis.Description = CreateDiagnosisHandler.NormalizeDescription(
+                request.Diagnosis.Description);
+        }
+
         await diagnosisRepository.UpdateAsync(diagnosis, cancellationToken);
         return CreateDiagnosisHandler.ToResponse(diagnosis);
     }

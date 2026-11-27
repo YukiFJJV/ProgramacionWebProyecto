@@ -47,18 +47,15 @@ public sealed class CreateMedicationHandler(
             Content = input.Content,
             Presentation = input.Presentation.Trim()
         };
-        medication.Ingredients = ingredientIds.Select(ingredientId => new MedicationIngredient
+        medication.Ingredients = ingredients.Select(ingredient => new MedicationIngredient
         {
             MedicationId = medication.MedicationId,
-            IngredientId = ingredientId,
-            Medication = medication
+            IngredientId = ingredient.IngredientId,
+            Medication = medication,
+            Ingredient = ingredient
         }).ToList();
 
         await medicationRepository.AddAsync(medication, cancellationToken);
-        var savedMedication = await medicationRepository.GetByIdAsync(
-                medication.MedicationId,
-                cancellationToken)
-            ?? throw new PsyLink.Application.Common.Exceptions.ConflictException("No se pudo recuperar el medicamento recién creado.");
-        return MedicationDtoMapper.ToResponse(savedMedication);
+        return MedicationDtoMapper.ToResponse(medication);
     }
 }

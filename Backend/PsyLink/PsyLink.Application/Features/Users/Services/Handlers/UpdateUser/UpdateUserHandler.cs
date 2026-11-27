@@ -25,29 +25,24 @@ public sealed class UpdateUserHandler(
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el usuario {request.UserId}.");
 
         var role = user.Role;
-        if (request.EmailSpecified)
+        if (request.EmailSpecified && request.Email is not null)
         {
-            user.Email = request.Email!;
+            user.Email = request.Email;
         }
 
-        if (request.FirstNameSpecified)
+        if (request.FirstNameSpecified && request.FirstName is not null)
         {
-            user.FirstName = request.FirstName!;
+            user.FirstName = request.FirstName;
         }
 
-        if (request.LastNameSpecified)
+        if (request.LastNameSpecified && request.LastName is not null)
         {
-            user.LastName = request.LastName!;
+            user.LastName = request.LastName;
         }
 
-        if (request.PhoneNumberSpecified)
+        if (request.PhoneNumberSpecified && request.PhoneNumber is not null)
         {
-            if (request.PhoneNumber is null)
-            {
-                user.PhoneId = null;
-                user.Phone = null;
-            }
-            else if (user.Phone is null)
+            if (user.Phone is null)
             {
                 user.Phone = new PhoneNumber
                 {
@@ -62,10 +57,10 @@ public sealed class UpdateUserHandler(
             }
         }
 
-        if (request.RoleIdSpecified)
+        if (request.RoleIdSpecified && request.RoleId.HasValue)
         {
             role = await userRepository.GetRoleByIdAsync(
-                request.RoleId!.Value,
+                request.RoleId.Value,
                 cancellationToken);
             if (role is null || role.Name == RoleNames.SuperAdmin)
             {
@@ -76,9 +71,9 @@ public sealed class UpdateUserHandler(
             user.RoleId = role.RoleId;
         }
 
-        if (request.ActiveSpecified)
+        if (request.ActiveSpecified && request.Active.HasValue)
         {
-            user.Active = request.Active!.Value;
+            user.Active = request.Active.Value;
         }
 
 

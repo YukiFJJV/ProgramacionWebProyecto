@@ -15,9 +15,11 @@ public sealed class GetTenantsHandler(
 {
     public async Task<PageResponseDto<TenantResponseDto>> Handle(GetTenantsQuery request, CancellationToken cancellationToken)
     {
-        if (currentUser.RoleName != RoleNames.SuperAdmin)
+        if (currentUser.RoleName != RoleNames.Admin &&
+            currentUser.RoleName != RoleNames.SuperAdmin)
         {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere el rol SUPER_ADMIN.");
+            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                "La operación requiere el rol ADMIN o SUPER_ADMIN.");
         }
 
         const int fetchPageSize = 100;

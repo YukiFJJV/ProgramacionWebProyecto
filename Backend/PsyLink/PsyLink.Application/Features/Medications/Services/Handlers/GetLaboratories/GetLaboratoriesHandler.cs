@@ -1,7 +1,7 @@
 using MediatR;
+using PsyLink.Application.Features.Laboratories.DTOs;
+using PsyLink.Application.Features.Laboratories.Services;
 using PsyLink.Application.Features.Medications.Services.Queries;
-using PsyLink.Application.Features.Prescriptions.DTOs;
-using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -18,18 +18,11 @@ public sealed class GetLaboratoriesHandler(
     {
         EnsureAdmin();
         var laboratories = await laboratoryRepository.GetAllAsync(cancellationToken);
-        return laboratories.Select(laboratory => new LaboratoryResponseDto
-        {
-            LaboratoryId = laboratory.LaboratoryId,
-            Name = laboratory.Name,
-            Phone = laboratory.Phone is null
-                ? null
-                : new PhoneNumberResponseDto
-                {
-                    PhoneId = laboratory.Phone.PhoneId,
-                    PhoneNumber = laboratory.Phone.Number
-                }
-        }).ToList();
+        return laboratories
+            .Select(laboratory => LaboratoryResponseMapper.ToResponse(
+                laboratory,
+                laboratory.Phone))
+            .ToList();
     }
 
     private void EnsureAdmin()

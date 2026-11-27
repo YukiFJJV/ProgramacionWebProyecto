@@ -22,7 +22,7 @@ public sealed class UpdateUserValidator : AbstractValidator<UpdateUserCommand>
         RuleFor(command => command.Email)
             .NotEmpty()
             .EmailAddress()
-            .When(command => command.EmailSpecified)
+            .When(command => command.EmailSpecified && command.Email is not null)
             .WithMessage("El correo electrónico no tiene un formato válido.");
         RuleFor(command => command)
             .MustAsync(async (command, cancellationToken) =>
@@ -36,19 +36,16 @@ public sealed class UpdateUserValidator : AbstractValidator<UpdateUserCommand>
 
         RuleFor(command => command.FirstName)
             .NotEmpty()
-            .When(command => command.FirstNameSpecified);
+            .When(command => command.FirstNameSpecified && command.FirstName is not null);
         RuleFor(command => command.LastName)
             .NotEmpty()
-            .When(command => command.LastNameSpecified);
+            .When(command => command.LastNameSpecified && command.LastName is not null);
         RuleFor(command => command.PhoneNumber)
             .Must(phone => phone is null || System.Text.RegularExpressions.Regex.IsMatch(
                 phone,
                 @"^\d{8}$"))
-            .When(command => command.PhoneNumberSpecified)
-            .WithMessage("El teléfono debe contener exactamente 8 dígitos o ser null para limpiarlo.");
-        RuleFor(command => command.RoleId)
-            .NotNull()
-            .When(command => command.RoleIdSpecified);
+            .When(command => command.PhoneNumberSpecified && command.PhoneNumber is not null)
+            .WithMessage("El teléfono debe contener exactamente 8 dígitos.");
         RuleFor(command => command.RoleId)
             .MustAsync(async (roleId, cancellationToken) =>
             {
@@ -60,10 +57,7 @@ public sealed class UpdateUserValidator : AbstractValidator<UpdateUserCommand>
                 var role = await userRepository.GetRoleByIdAsync(roleId.Value, cancellationToken);
                 return role is not null && role.Name != RoleNames.SuperAdmin;
             })
-            .When(command => command.RoleIdSpecified)
+            .When(command => command.RoleIdSpecified && command.RoleId.HasValue)
             .WithMessage("Debe asignarse un rol válido distinto de SUPER_ADMIN.");
-        RuleFor(command => command.Active)
-            .NotNull()
-            .When(command => command.ActiveSpecified);
     }
 }

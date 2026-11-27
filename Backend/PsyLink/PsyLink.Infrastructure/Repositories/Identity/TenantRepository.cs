@@ -21,7 +21,6 @@ public sealed class TenantRepository : ITenantRepository
         CancellationToken cancellationToken = default)
     {
         var query = _context.Tenants
-            .AsNoTracking()
             .Where(t => t.Name.ToLower() == name.Trim().ToLower());
 
         if (excludingTenantId.HasValue)
@@ -38,7 +37,6 @@ public sealed class TenantRepository : ITenantRepository
         CancellationToken cancellationToken = default)
     {
         var query = _context.Tenants
-            .AsNoTracking()
             .Where(t => t.Rtn != null && t.Rtn == rtn.Trim());
 
         if (excludingTenantId.HasValue)
@@ -68,6 +66,29 @@ public sealed class TenantRepository : ITenantRepository
                 cancellationToken);
     }
 
+    public Task<Tenant?> GetByLinkTokenAsync(
+        string linkToken,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Tenants
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                tenant => tenant.LinkToken == linkToken,
+                cancellationToken);
+    }
+
+    public Task<bool> ExistsByLinkTokenAsync(
+        string linkToken,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Tenants
+            .IgnoreQueryFilters()
+            .AnyAsync(
+                tenant => tenant.LinkToken == linkToken,
+                cancellationToken);
+    }
+
     public Task<Tenant?> GetFirstActiveAsync(
         CancellationToken cancellationToken = default)
     {
@@ -89,7 +110,6 @@ public sealed class TenantRepository : ITenantRepository
         CancellationToken cancellationToken = default)
     {
         var query = _context.Tenants
-            .AsNoTracking()
             .Include(t => t.Phone)
             .AsQueryable();
 

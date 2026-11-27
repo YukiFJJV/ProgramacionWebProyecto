@@ -13,7 +13,12 @@ public sealed class UpdateSpecialtyValidator : AbstractValidator<UpdateSpecialty
             .Cascade(CascadeMode.Stop)
             .NotEmpty()
             .MustAsync(async (command, name, cancellationToken) =>
-                !await specialtyRepository.ExistsByNameAsync(name, command.SpecialtyId, cancellationToken))
-            .WithMessage("Ya existe una especialidad con ese nombre.");
+                name is null ||
+                !await specialtyRepository.ExistsByNameAsync(
+                    name,
+                    command.SpecialtyId,
+                    cancellationToken))
+            .WithMessage("Ya existe una especialidad con ese nombre.")
+            .When(command => command.SpecialtyName is not null);
     }
 }

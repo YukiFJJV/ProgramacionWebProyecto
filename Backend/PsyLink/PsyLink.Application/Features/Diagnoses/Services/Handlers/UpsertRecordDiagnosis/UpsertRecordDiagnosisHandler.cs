@@ -55,10 +55,13 @@ public sealed class UpsertRecordDiagnosisHandler(
             recordDiagnosis.Diagnosis = diagnosis;
         }
 
-        recordDiagnosis.Notes = request.Diagnosis.Notes?.Trim();
-        if (recordDiagnosis.Notes is not null && recordDiagnosis.Notes.Length == 0)
+        if (request.Diagnosis.Notes is not null)
         {
-            recordDiagnosis.Notes = null;
+            recordDiagnosis.Notes = request.Diagnosis.Notes.Trim();
+            if (recordDiagnosis.Notes.Length == 0)
+            {
+                recordDiagnosis.Notes = null;
+            }
         }
 
         if (isNew)

@@ -655,6 +655,14 @@ namespace PsyLink.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("link_token");
 
+                    b.Property<DateTimeOffset?>("LinkTokenValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("link_token_valid_from");
+
+                    b.Property<DateTimeOffset?>("LinkTokenValidTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("link_token_valid_to");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -670,6 +678,9 @@ namespace PsyLink.Infrastructure.Migrations
                         .HasColumnName("rtn");
 
                     b.HasKey("TenantId");
+
+                    b.HasIndex("LinkToken")
+                        .IsUnique();
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -1125,8 +1136,7 @@ namespace PsyLink.Infrastructure.Migrations
                 {
                     b.HasOne("PsyLink.Domain.Identity.User", "User")
                         .WithMany("Phones")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .HasForeignKey("UserId");
 
                     b.Navigation("User");
                 });

@@ -85,7 +85,7 @@ public sealed class RegisterPsychologistHandler(
             UserId = user.UserId,
             TenantId = tenant.TenantId,
             SpecialtyId = specialty.SpecialtyId,
-            AdminId = currentUser.UserId,
+            AdminId = request.Psychologist.AdminId,
             LicenseNumber = request.Psychologist.LicenseNumber,
             User = user,
             Tenant = tenant,

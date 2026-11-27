@@ -42,8 +42,7 @@ public sealed class MedicationRepository : IMedicationRepository
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var query = DisplayQuery()
-            .AsNoTracking();
+        var query = DisplayQuery();
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
@@ -78,7 +77,6 @@ public sealed class MedicationRepository : IMedicationRepository
         CancellationToken cancellationToken = default)
     {
         return _context.Laboratories
-            .AsNoTracking()
             .AnyAsync(laboratory => laboratory.LaboratoryId == laboratoryId, cancellationToken);
     }
 

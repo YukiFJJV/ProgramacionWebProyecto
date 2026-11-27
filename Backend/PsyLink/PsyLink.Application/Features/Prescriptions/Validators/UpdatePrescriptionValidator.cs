@@ -22,11 +22,6 @@ public sealed class UpdatePrescriptionValidator : AbstractValidator<UpdatePrescr
             RuleFor(request => request.Update.Quantity)
                 .GreaterThan(0)
                 .When(request => request.Update.Quantity.HasValue);
-            RuleFor(request => request.Update)
-                .Must(update => update.MedicationId.HasValue ||
-                    update.Dosage is not null ||
-                    update.Quantity.HasValue)
-                .WithMessage("Debe especificar al menos un campo para actualizar.");
         });
     }
 }

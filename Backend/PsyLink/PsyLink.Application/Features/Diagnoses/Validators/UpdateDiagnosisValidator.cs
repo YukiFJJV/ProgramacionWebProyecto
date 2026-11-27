@@ -14,7 +14,8 @@ public sealed class UpdateDiagnosisValidator : AbstractValidator<UpdateDiagnosis
             RuleFor(command => command.Diagnosis.Name)
                 .Cascade(CascadeMode.Stop)
                 .NotEmpty()
-                .Must(name => !string.IsNullOrWhiteSpace(name));
+                .Must(name => !string.IsNullOrWhiteSpace(name))
+                .When(command => command.Diagnosis.Name is not null);
         });
     }
 }

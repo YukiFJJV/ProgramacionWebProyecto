@@ -27,37 +27,32 @@ public sealed class UpdatePatientProfileHandler(
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el paciente {request.PatientId}.");
         var user = patient.User;
 
-        if (request.EmailSpecified)
+        if (request.EmailSpecified && request.Email is not null)
         {
             if (await userRepository.ExistsByEmailAsync(
-                    request.Email!,
+                    request.Email,
                     user.UserId,
                     cancellationToken))
             {
                 throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("Ya existe una cuenta con ese correo electrónico.");
             }
 
-            user.Email = request.Email!;
+            user.Email = request.Email;
         }
 
-        if (request.FirstNameSpecified)
+        if (request.FirstNameSpecified && request.FirstName is not null)
         {
-            user.FirstName = request.FirstName!;
+            user.FirstName = request.FirstName;
         }
 
-        if (request.LastNameSpecified)
+        if (request.LastNameSpecified && request.LastName is not null)
         {
-            user.LastName = request.LastName!;
+            user.LastName = request.LastName;
         }
 
-        if (request.PhoneNumberSpecified)
+        if (request.PhoneNumberSpecified && request.PhoneNumber is not null)
         {
-            if (request.PhoneNumber is null)
-            {
-                user.PhoneId = null;
-                user.Phone = null;
-            }
-            else if (user.Phone is null)
+            if (user.Phone is null)
             {
                 user.Phone = new PhoneNumber
                 {
@@ -72,12 +67,12 @@ public sealed class UpdatePatientProfileHandler(
             }
         }
 
-        if (request.BirthDateSpecified)
+        if (request.BirthDateSpecified && request.BirthDate.HasValue)
         {
-            patient.BirthDate = request.BirthDate!.Value;
+            patient.BirthDate = request.BirthDate.Value;
         }
 
-        if (request.DescriptionSpecified)
+        if (request.DescriptionSpecified && request.Description is not null)
         {
             patient.Description = request.Description;
         }

@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using PsyLink.Application.Features.Tenants.Services;
 using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Features.Users.Services.Commands;
 using PsyLink.Application.Interfaces;
@@ -12,7 +13,6 @@ public sealed class CreateUserHandler(
     ITenantRepository tenantRepository,
     IPasswordHasher passwordHasher,
     ICurrentUserService currentUser,
-    IPublicRegistrationSettings publicRegistrationSettings,
     IRoleSettings roleSettings)
     : IRequestHandler<CreateUserCommand, UserResponseDto>
 {
@@ -22,7 +22,7 @@ public sealed class CreateUserHandler(
     {
         if (await userRepository.ExistsByEmailAsync(request.User.Email, cancellationToken))
         {
-            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("Ya existe una cuenta con ese correo electrónico.");
+            throw new Common.Exceptions.BusinessRuleException("Ya existe una cuenta con ese correo electrónico.");
         }
 
         var isCompanyAdmin = currentUser.IsAuthenticated
@@ -36,48 +36,54 @@ public sealed class CreateUserHandler(
         {
             var tenantId = currentUser.TenantId!.Value;
             tenant = await tenantRepository.GetByIdAsync(tenantId, cancellationToken)
-                ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró la empresa {tenantId}.");
+                ?? throw new Common.Exceptions.NotFoundException($"No se encontró la empresa {tenantId}.");
 
             if (request.User.RoleId is null)
             {
                 role = await userRepository.GetRoleByIdAsync(roleSettings.PatientRoleId, cancellationToken)
-                    ?? throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("El rol PATIENT configurado no existe.");
+                    ?? throw new Common.Exceptions.BusinessRuleException("El rol PATIENT configurado no existe.");
             }
             else
             {
                 role = await userRepository.GetRoleByIdAsync(request.User.RoleId.Value, cancellationToken)
-                    ?? throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("Debe asignarse un rol válido distinto de SUPER_ADMIN.");
+                    ?? throw new Common.Exceptions.BusinessRuleException("Debe asignarse un rol válido distinto de SUPER_ADMIN.");
 
                 if (role.Name == RoleNames.SuperAdmin)
                 {
-                    throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("Debe asignarse un rol válido distinto de SUPER_ADMIN.");
+                    throw new Common.Exceptions.BusinessRuleException("Debe asignarse un rol válido distinto de SUPER_ADMIN.");
                 }
             }
         }
         else
         {
-            var configuredTenantId = publicRegistrationSettings.DefaultTenantId;
-            if (configuredTenantId is not null)
+            if (string.IsNullOrWhiteSpace(request.User.LinkToken))
             {
-                tenant = await tenantRepository.GetByIdAsync(configuredTenantId.Value, cancellationToken)
-                    ?? throw new PsyLink.Application.Common.Exceptions.ConflictException(
-                        "La empresa configurada para el registro público no existe.");
+                throw new Common.Exceptions.BusinessRuleException(
+                    "El token de registro de la empresa es obligatorio.");
             }
-            else
+
+            tenant = await tenantRepository.GetByLinkTokenAsync(
+                    request.User.LinkToken,
+                    cancellationToken)
+                ?? throw new Common.Exceptions.NotFoundException(
+                    "No se encontró un enlace de registro con ese token.");
+
+            var linkStatus = tenant.GetRegistrationLinkStatus(DateTimeOffset.UtcNow);
+            if (linkStatus != TenantRegistrationLinkStatus.Valid)
             {
-                tenant = await tenantRepository.GetFirstActiveAsync(cancellationToken)
-                    ?? throw new PsyLink.Application.Common.Exceptions.ConflictException(
-                        "No hay una empresa activa disponible para el registro público.");
+                throw new Common.Exceptions.BusinessRuleException(
+                    TenantRegistrationLinkStatusMessages.GetMessage(linkStatus)
+                    ?? "El enlace de registro no es válido.");
             }
 
             role = await userRepository.GetRoleByIdAsync(roleSettings.PatientRoleId, cancellationToken)
-                ?? throw new PsyLink.Application.Common.Exceptions.ConflictException(
+                ?? throw new Common.Exceptions.ConflictException(
                     "El rol PATIENT configurado no existe en la base de datos.");
         }
 
         if (!tenant.Active)
         {
-            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("No se pueden registrar usuarios en una empresa inactiva.");
+            throw new Common.Exceptions.BusinessRuleException("No se pueden registrar usuarios en una empresa inactiva.");
         }
 
         var phoneNumbers = new List<string>();
@@ -105,8 +111,6 @@ public sealed class CreateUserHandler(
         {
             UserId = Guid.NewGuid(),
             TenantId = tenant.TenantId,
-            PhoneId = primaryPhone?.PhoneId,
-            Phone = primaryPhone,
             Phones = phones,
             RoleId = role.RoleId,
             Role = role,
@@ -118,7 +122,15 @@ public sealed class CreateUserHandler(
         };
 
         await userRepository.AddAsync(user, cancellationToken);
-        return PsyLink.Application.Features.Users.Shared.UserDtoMapper.ToResponse(user);
+        await userRepository.SaveChangesAsync(cancellationToken);
+
+        if (primaryPhone is not null)
+        {
+            user.PhoneId = primaryPhone.PhoneId;
+            user.Phone = primaryPhone;
+        }
+
+        return Shared.UserDtoMapper.ToResponse(user);
     }
 
 }

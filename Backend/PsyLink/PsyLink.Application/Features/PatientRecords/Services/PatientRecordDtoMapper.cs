@@ -1,6 +1,7 @@
 using PsyLink.Application.Features.Appointments.DTOs;
 using PsyLink.Application.Features.Appointments.Services;
 using PsyLink.Application.Features.Diagnoses.DTOs;
+using PsyLink.Application.Features.Laboratories.DTOs;
 using PsyLink.Application.Features.PatientRecords.DTOs;
 using PsyLink.Application.Features.Patients.DTOs;
 using PsyLink.Application.Features.Prescriptions.DTOs;
@@ -40,18 +41,16 @@ internal static class PatientRecordDtoMapper
             Presentation = prescription.Medication.Presentation,
             Laboratory = prescription.Medication.Laboratory is null
                 ? null
-                : new LaboratoryResponseDto
-                {
-                    LaboratoryId = prescription.Medication.Laboratory.LaboratoryId,
-                    Name = prescription.Medication.Laboratory.Name,
-                    Phone = prescription.Medication.Laboratory.Phone is null
+                : new LaboratoryResponseDto(
+                    prescription.Medication.Laboratory.LaboratoryId,
+                    prescription.Medication.Laboratory.Name,
+                    prescription.Medication.Laboratory.Phone is null
                         ? null
                         : new PhoneNumberResponseDto
                         {
                             PhoneId = prescription.Medication.Laboratory.Phone.PhoneId,
                             PhoneNumber = prescription.Medication.Laboratory.Phone.Number
-                        }
-                },
+                        }),
             Ingredients = prescription.Medication.Ingredients
                 .Select(medicationIngredient => new IngredientResponseDto
                 {

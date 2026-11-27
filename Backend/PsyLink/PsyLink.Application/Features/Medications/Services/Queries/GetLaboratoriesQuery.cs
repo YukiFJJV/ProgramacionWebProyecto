@@ -1,5 +1,5 @@
 using MediatR;
-using PsyLink.Application.Features.Prescriptions.DTOs;
+using PsyLink.Application.Features.Laboratories.DTOs;
 
 namespace PsyLink.Application.Features.Medications.Services.Queries;
 

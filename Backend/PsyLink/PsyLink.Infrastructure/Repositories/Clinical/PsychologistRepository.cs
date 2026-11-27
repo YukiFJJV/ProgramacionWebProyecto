@@ -68,7 +68,6 @@ public sealed class PsychologistRepository : IPsychologistRepository
         var normalizedLicense = licenseNumber.Trim();
 
         return _context.Psychologists
-            .AsNoTracking()
             .AnyAsync(
                 p => p.LicenseNumber == normalizedLicense,
                 cancellationToken);
@@ -101,7 +100,6 @@ public sealed class PsychologistRepository : IPsychologistRepository
         CancellationToken cancellationToken = default)
     {
         var query = ProfileQuery()
-            .AsNoTracking()
             .Where(p => p.TenantId == tenantId);
 
         if (specialtyId.HasValue)

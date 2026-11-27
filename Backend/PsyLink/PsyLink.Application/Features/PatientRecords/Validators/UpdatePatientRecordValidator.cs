@@ -12,9 +12,6 @@ public sealed class UpdatePatientRecordValidator : AbstractValidator<UpdatePatie
         When(request => request.Update is not null, () =>
         {
             RuleFor(request => request.Update.RiskScore)
-                .NotNull()
-                .WithMessage("Debe especificar el nuevo nivel de riesgo.");
-            RuleFor(request => request.Update.RiskScore)
                 .InclusiveBetween(0, 3)
                 .When(request => request.Update.RiskScore.HasValue);
         });

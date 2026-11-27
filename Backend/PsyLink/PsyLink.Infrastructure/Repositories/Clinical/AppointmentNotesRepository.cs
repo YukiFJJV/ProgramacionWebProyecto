@@ -17,7 +17,6 @@ public sealed class AppointmentNotesRepository(
         CancellationToken cancellationToken = default)
     {
         return context.AppointmentSessionNotes
-            .AsNoTracking()
             .Where(notes =>
                 notes.AppointmentId == appointmentId &&
                 notes.TenantId == tenantId)
