@@ -41,3 +41,13 @@ Utiliza exactamente estos 5 roles y sus `role_id` correspondientes al construir 
      - El inventario de endpoints detectados y sus requisitos de rol/autorización.
      - Cómo probar cada uno de los 5 roles desde Scalar enviando la cabecera.
      - La confirmación del resultado de `dotnet build`.
+
+## Preparar PostgreSQL para probar endpoints
+
+La API local se conecta a PostgreSQL en `127.0.0.1:5433`. Docker publica el contenedor en ese puerto para evitar conflictos con una instalación local que ya use `5432`. Desde `Backend`, inicia o actualiza el contenedor con:
+
+```powershell
+docker compose -f infra/docker-compose.yml up -d
+```
+
+Reinicia la API después de cambiar su configuración. `X-Dev-Role` simula la autorización en `Development`, pero no cambia las credenciales de la base de datos.

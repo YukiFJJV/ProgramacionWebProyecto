@@ -61,6 +61,17 @@ public sealed class PatientRepository : IPatientRepository
                 cancellationToken);
     }
 
+    public Task<Patient?> GetByUserIdForTenantAssignmentAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Patients
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                patient => patient.UserId == userId,
+                cancellationToken);
+    }
+
     public Task<Patient?> GetByIdForPsychologistAsync(
         Guid patientId,
         Guid tenantId,

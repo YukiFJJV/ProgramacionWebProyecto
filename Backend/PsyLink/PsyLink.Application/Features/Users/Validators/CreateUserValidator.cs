@@ -1,4 +1,5 @@
 using FluentValidation;
+using PsyLink.Application.Features.Tenants.Services;
 using PsyLink.Application.Features.Users.Services.Commands;
 using PsyLink.Application.Interfaces;
 
@@ -31,5 +32,9 @@ public sealed class CreateUserValidator : AbstractValidator<CreateUserCommand>
             .NotEmpty()
             .Matches(PasswordPolicy)
             .WithMessage("La contraseña debe tener al menos 8 caracteres e incluir mayúscula, minúscula y número.");
+        RuleFor(command => command.User.LinkToken)
+            .Matches(TenantRegistrationLinkToken.Pattern)
+            .When(command => !string.IsNullOrWhiteSpace(command.User.LinkToken))
+            .WithMessage("El enlace de registro no tiene un formato válido.");
     }
 }

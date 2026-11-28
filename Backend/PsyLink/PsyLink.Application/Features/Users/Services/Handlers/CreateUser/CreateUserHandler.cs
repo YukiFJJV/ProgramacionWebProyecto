@@ -30,6 +30,8 @@ public sealed class CreateUserHandler(
 
         var isCompanyAdmin = currentUser.IsAuthenticated
             && currentUser.RoleName == RoleNames.Admin;
+        var isLinkRegistration = !isCompanyAdmin
+            && !string.IsNullOrWhiteSpace(request.User.LinkToken);
 
         Tenant tenant;
         if (isCompanyAdmin)
@@ -41,6 +43,22 @@ public sealed class CreateUserHandler(
 
             tenant = await tenantRepository.GetByIdAsync(tenantId, cancellationToken)
                 ?? throw new Common.Exceptions.NotFoundException($"No se encontró la empresa {tenantId}.");
+        }
+        else if (isLinkRegistration)
+        {
+            tenant = await tenantRepository.GetByLinkTokenAsync(
+                    request.User.LinkToken!.Trim(),
+                    cancellationToken)
+                ?? throw new Common.Exceptions.NotFoundException(
+                    "No se encontró una empresa asociada a ese enlace de registro.");
+
+            var linkStatus = tenant.GetRegistrationLinkStatus(DateTimeOffset.UtcNow);
+            if (linkStatus != TenantRegistrationLinkStatus.Valid)
+            {
+                throw new Common.Exceptions.BusinessRuleException(
+                    TenantRegistrationLinkStatusMessages.GetMessage(linkStatus)
+                    ?? "El enlace de registro no es válido.");
+            }
         }
         else
         {
@@ -61,6 +79,17 @@ public sealed class CreateUserHandler(
             {
                 throw new Common.Exceptions.ConflictException(
                     "El tenant predeterminado configurado no está activo.");
+            }
+
+            if (!string.Equals(tenant.Name, DefaultTenantName, StringComparison.OrdinalIgnoreCase))
+            {
+                var linkStatus = tenant.GetRegistrationLinkStatus(DateTimeOffset.UtcNow);
+                if (linkStatus != TenantRegistrationLinkStatus.Valid)
+                {
+                    throw new Common.Exceptions.BusinessRuleException(
+                        TenantRegistrationLinkStatusMessages.GetMessage(linkStatus)
+                        ?? "El enlace de registro no es válido.");
+                }
             }
         }
 
@@ -86,20 +115,28 @@ public sealed class CreateUserHandler(
         }
         else
         {
-            if (!string.Equals(tenant.Name, DefaultTenantName, StringComparison.OrdinalIgnoreCase))
+            if (isLinkRegistration)
             {
-                var linkStatus = tenant.GetRegistrationLinkStatus(DateTimeOffset.UtcNow);
-                if (linkStatus != TenantRegistrationLinkStatus.Valid)
+                role = request.User.RoleId is Guid requestedRoleId
+                    ? await userRepository.GetRoleByIdAsync(requestedRoleId, cancellationToken)
+                        ?? throw new Common.Exceptions.BusinessRuleException(
+                            "Debe seleccionarse un rol válido para la afiliación.")
+                    : await userRepository.GetRoleByIdAsync(roleSettings.PatientRoleId, cancellationToken)
+                        ?? throw new Common.Exceptions.ConflictException(
+                            "El rol PATIENT configurado no existe en la base de datos.");
+
+                if (role.Name is not (RoleNames.User or RoleNames.Patient))
                 {
                     throw new Common.Exceptions.BusinessRuleException(
-                        TenantRegistrationLinkStatusMessages.GetMessage(linkStatus)
-                        ?? "El enlace de registro no es válido.");
+                        "El enlace de afiliación solo permite registrarse con rol USER o PATIENT.");
                 }
             }
-
-            role = await userRepository.GetRoleByIdAsync(roleSettings.PatientRoleId, cancellationToken)
-                ?? throw new Common.Exceptions.ConflictException(
-                    "El rol PATIENT configurado no existe en la base de datos.");
+            else
+            {
+                role = await userRepository.GetRoleByIdAsync(roleSettings.PatientRoleId, cancellationToken)
+                    ?? throw new Common.Exceptions.ConflictException(
+                        "El rol PATIENT configurado no existe en la base de datos.");
+            }
         }
 
         if (!tenant.Active)

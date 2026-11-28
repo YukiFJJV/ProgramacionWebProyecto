@@ -10,14 +10,14 @@ using PsyLink.Application.Features.Shared.DTOs;
 namespace PsyLink.API.Controllers;
 
 [ApiController]
-[Authorize(Roles = Roles.Admin)]
+[Authorize]
 [Route("users")]
 public sealed class UsersController(ISender mediator) : ControllerBase
 {
     [HttpPost]
     [AllowAnonymous]
     [EndpointSummary("Create a user")]
-    [EndpointDescription("Creates a public patient account in the configured default tenant, or creates a user in the authenticated administrator's tenant.")]
+    [EndpointDescription("Creates a patient account in the default tenant, creates an account in the administrator's tenant, or accepts a valid company registration link to register as USER or PATIENT.")]
     [ProducesResponseType<UserResponseDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -35,7 +35,29 @@ public sealed class UsersController(ISender mediator) : ControllerBase
             result);
     }
 
+    [HttpPatch("{userId:guid}/tenant")]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
+    [EndpointSummary("Assign a USER or PATIENT account to a tenant")]
+    [EndpointDescription("Associates an existing USER or PATIENT account with an active tenant. A patient profile is not required; if one exists, its tenant is updated too.")]
+    [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<UserResponseDto>> AssignToTenant(
+        Guid userId,
+        [FromBody] AssignUserTenantRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new AssignUserToTenantCommand(userId, request.TenantId),
+            cancellationToken);
+        return Ok(result);
+    }
+
     [HttpGet]
+    [Authorize(Roles = Roles.Admin)]
     [EndpointSummary("List users in the authenticated tenant")]
     [EndpointDescription("Returns a paged user list with search, role filtering, and sorting.")]
     [ProducesResponseType<PageResponseDto<UserResponseDto>>(StatusCodes.Status200OK)]
@@ -59,6 +81,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{userId:guid}")]
+    [Authorize(Roles = Roles.Admin)]
     [EndpointSummary("Get a tenant user by ID")]
     [EndpointDescription("Returns a user belonging to the authenticated administrator's tenant.")]
     [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]
@@ -74,6 +97,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpPut("{userId:guid}")]
+    [Authorize(Roles = Roles.Admin)]
     [EndpointSummary("Update a tenant user")]
     [EndpointDescription("Updates supplied user details, contact phone, role, or access state. When assigning PATIENT to a user without a patient profile, BirthDate is required to create it.")]
     [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]

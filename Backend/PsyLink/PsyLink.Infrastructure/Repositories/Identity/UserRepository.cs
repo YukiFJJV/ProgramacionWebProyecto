@@ -48,6 +48,20 @@ public sealed class UserRepository : IUserRepository
                 cancellationToken);
     }
 
+    public Task<User?> GetByIdForTenantAssignmentAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Users
+            .IgnoreQueryFilters()
+            .Include(user => user.Role)
+            .Include(user => user.Phone)
+            .Include(user => user.Phones)
+            .FirstOrDefaultAsync(
+                user => user.UserId == userId,
+                cancellationToken);
+    }
+
     public Task<User?> GetByIdForTenantAsync(
         Guid userId,
         Guid tenantId,

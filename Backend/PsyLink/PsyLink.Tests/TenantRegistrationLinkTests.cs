@@ -187,6 +187,104 @@ public sealed class TenantRegistrationLinkTests
         Assert.Equal(RoleNames.Patient, result.Role.Name);
     }
 
+    [Theory]
+    [InlineData(RoleNames.User)]
+    [InlineData(RoleNames.Patient)]
+    public async Task PublicRegistrationWithCompanyLinkAllowsUserAndPatientRoles(string roleName)
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var tenantId = Guid.NewGuid();
+        var patientRoleId = Guid.NewGuid();
+        var requestedRoleId = roleName == RoleNames.Patient ? patientRoleId : Guid.NewGuid();
+        const string linkToken = "psylink.exampleabcdefghij.com";
+
+        await using var context = CreateContext(databaseName, null);
+        context.Tenants.Add(new Tenant
+        {
+            TenantId = tenantId,
+            Name = "Example",
+            Active = true,
+            LinkToken = linkToken,
+            LinkTokenValidFrom = DateTimeOffset.UtcNow.AddMinutes(-1),
+            LinkTokenValidTo = DateTimeOffset.UtcNow.AddDays(30)
+        });
+        context.Roles.Add(new Role { RoleId = patientRoleId, Name = RoleNames.Patient });
+        if (requestedRoleId != patientRoleId)
+        {
+            context.Roles.Add(new Role { RoleId = requestedRoleId, Name = roleName });
+        }
+        await context.SaveChangesAsync();
+
+        var handler = new CreateUserHandler(
+            new UserRepository(context),
+            new TenantRepository(context),
+            new PasswordHasher(),
+            new TestCurrentUser(null),
+            new TestRoleSettings(patientRoleId),
+            new TestPublicRegistrationSettings(null));
+
+        var result = await handler.Handle(
+            new CreateUserCommand(new UserCreateRequestDto
+            {
+                Email = $"{Guid.NewGuid():N}@example.com",
+                Password = "Password1",
+                FirstName = "Company",
+                LastName = "Member",
+                RoleId = requestedRoleId,
+                LinkToken = linkToken
+            }),
+            CancellationToken.None);
+
+        Assert.Equal(tenantId, result.TenantId);
+        Assert.Equal(roleName, result.Role.Name);
+    }
+
+    [Fact]
+    public async Task PublicRegistrationWithCompanyLinkRejectsOtherRoles()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var tenantId = Guid.NewGuid();
+        var patientRoleId = Guid.NewGuid();
+        var adminRoleId = Guid.NewGuid();
+        const string linkToken = "psylink.exampleabcdefghij.com";
+
+        await using var context = CreateContext(databaseName, null);
+        context.Tenants.Add(new Tenant
+        {
+            TenantId = tenantId,
+            Name = "Example",
+            Active = true,
+            LinkToken = linkToken,
+            LinkTokenValidFrom = DateTimeOffset.UtcNow.AddMinutes(-1),
+            LinkTokenValidTo = DateTimeOffset.UtcNow.AddDays(30)
+        });
+        context.Roles.AddRange(
+            new Role { RoleId = patientRoleId, Name = RoleNames.Patient },
+            new Role { RoleId = adminRoleId, Name = RoleNames.Admin });
+        await context.SaveChangesAsync();
+
+        var handler = new CreateUserHandler(
+            new UserRepository(context),
+            new TenantRepository(context),
+            new PasswordHasher(),
+            new TestCurrentUser(null),
+            new TestRoleSettings(patientRoleId),
+            new TestPublicRegistrationSettings(null));
+
+        await Assert.ThrowsAsync<PsyLink.Application.Common.Exceptions.BusinessRuleException>(
+            () => handler.Handle(
+                new CreateUserCommand(new UserCreateRequestDto
+                {
+                    Email = "admin@example.com",
+                    Password = "Password1",
+                    FirstName = "Company",
+                    LastName = "Admin",
+                    RoleId = adminRoleId,
+                    LinkToken = linkToken
+                }),
+                CancellationToken.None));
+    }
+
     [Fact]
     public async Task GetByLinkTokenAsync_IgnoresCurrentTenantQueryFilter()
     {
@@ -250,6 +348,11 @@ public sealed class TenantRegistrationLinkTests
             => Task.FromResult<User?>(null);
 
         public Task<User?> GetByIdAsync(Guid userId, CancellationToken cancellationToken = default)
+            => Task.FromResult<User?>(null);
+
+        public Task<User?> GetByIdForTenantAssignmentAsync(
+            Guid userId,
+            CancellationToken cancellationToken = default)
             => Task.FromResult<User?>(null);
 
         public Task<User?> GetByIdForTenantAsync(

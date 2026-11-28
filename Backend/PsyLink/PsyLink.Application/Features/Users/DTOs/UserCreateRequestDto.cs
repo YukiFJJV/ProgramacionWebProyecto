@@ -9,4 +9,5 @@ public sealed record UserCreateRequestDto
     public string? PhoneNumber { get; init; }
     public IReadOnlyList<string>? PhoneNumbers { get; init; }
     public Guid? RoleId { get; init; }
+    public string? LinkToken { get; init; }
 }

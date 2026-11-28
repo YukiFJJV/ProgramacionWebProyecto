@@ -10,6 +10,7 @@ En los endpoints `GET`, los DTOs de consulta se envían como query string, no co
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/auth/login` | HU-22 | `LoginRequestDto` | `LoginResponseDto` | Autenticar una cuenta y emitir token de acceso. | Público |
 | `POST` | `/tenants` | HU-21 | `TenantCreateRequestDto` | `TenantResponseDto` | Registrar una empresa/tenant. Debe aplicar validación de nombre único y crear relación de teléfono si se envía. | Público |
+| `POST` | `/users` | HU-03 | `UserCreateRequestDto` | `UserResponseDto` | Registrar en el tenant predeterminado o, con `linkToken` válido, afiliarse como `USER` o `PATIENT` sin requerir perfil clínico previo. | Público |
 
 ### 1.2 `SUPER_ADMIN`
 
@@ -28,6 +29,7 @@ En los endpoints `GET`, los DTOs de consulta se envían como query string, no co
 | `GET` | `/users` | HU-03 | `UserQueryDto` | `PageResponseDto<UserResponseDto>` | Listar usuarios del tenant. | `ADMIN` |
 | `GET` | `/users/{userId}` | HU-03 | — | `UserResponseDto` | Consultar un usuario del mismo tenant. | `ADMIN` |
 | `PUT` | `/users/{userId}` | HU-03 | `UserUpdateRequestDto` | `UserResponseDto` | Actualizar datos/rol; asignar `PATIENT` crea el perfil si no existe (requiere `birthDate`). | `ADMIN` |
+| `PATCH` | `/users/{userId}/tenant` | HU-03 | `AssignUserTenantRequestDto` | `UserResponseDto` | Afiliar una cuenta `USER` o `PATIENT` a un tenant activo, sin exigir un perfil de paciente; sincronizar el tenant del perfil si ya existe. | `ADMIN` o `SUPER_ADMIN` |
 | `POST` | `/patients` | HU-04 | `PatientCreateRequestDto` | `PatientResponseDto` | Crear cuenta y perfil de paciente en una operación transaccional. | `ADMIN` |
 | `GET` | `/patients` | HU-13 | `PatientQueryDto` | `PageResponseDto<PatientResponseDto>` | Listar pacientes del tenant. | `ADMIN` |
 | `GET` | `/patients/{patientId}` | HU-14 | — | `PatientResponseDto` | Consultar el perfil de un paciente. | `ADMIN` |

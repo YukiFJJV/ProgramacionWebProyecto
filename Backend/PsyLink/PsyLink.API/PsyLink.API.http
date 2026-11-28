@@ -19,6 +19,7 @@
 @ingredientId = 00000000-0000-0000-0000-000000000010
 @medicationId = 00000000-0000-0000-0000-000000000014
 @laboratoryId = 00000000-0000-0000-0000-000000000016
+@linkToken = replace-with-a-valid-company-registration-link
 
 ### Login (HU-22)
 POST http://localhost:5220/auth/login
@@ -89,6 +90,21 @@ Content-Type: application/json
 
 ###
 
+### Public registration through a company link (select USER or PATIENT role)
+POST {{PsyLink.API_HostAddress}}/users
+Content-Type: application/json
+
+{
+  "email": "member@example.com",
+  "password": "SecurePass123",
+  "firstName": "Ana",
+  "lastName": "Lopez",
+  "roleId": "{{roleId}}",
+  "linkToken": "{{linkToken}}"
+}
+
+###
+
 ### List users in the authenticated tenant
 GET {{PsyLink.API_HostAddress}}/users?search=Ana&page=1&pageSize=20&sortBy=firstName&sortDirection=asc
 Authorization: Bearer {{adminAccessToken}}
@@ -100,6 +116,17 @@ Accept: application/json
 GET {{PsyLink.API_HostAddress}}/users/{{userId}}
 Authorization: Bearer {{adminAccessToken}}
 Accept: application/json
+
+###
+
+### Assign a USER or PATIENT account to a tenant (ADMIN or SUPER_ADMIN)
+PATCH {{PsyLink.API_HostAddress}}/users/{{userId}}/tenant
+Authorization: Bearer {{adminAccessToken}}
+Content-Type: application/json
+
+{
+  "tenantId": "{{tenantId}}"
+}
 
 ###
 

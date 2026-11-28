@@ -8,6 +8,10 @@ public interface IUserRepository
 
     Task<User?> GetByIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    Task<User?> GetByIdForTenantAssignmentAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
     Task<User?> GetByIdForTenantAsync(
         Guid userId,
         Guid tenantId,

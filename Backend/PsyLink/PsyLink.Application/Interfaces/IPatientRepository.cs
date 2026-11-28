@@ -11,6 +11,10 @@ public interface IPatientRepository
         Guid patientId,
         CancellationToken cancellationToken = default);
 
+    Task<Patient?> GetByUserIdForTenantAssignmentAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Loads the patient with its user, role, and phone relationships.</summary>
     Task<Patient?> GetByIdForTenantAsync(
         Guid patientId,

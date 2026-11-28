@@ -46,6 +46,7 @@ El resultado debe respetar la arquitectura del proyecto (`PsyLink.Domain`, `PsyL
   1. Resolver y validar el token y su rango de fechas en servidor.
   2. Verificar que el `Tenant` exista y esté activo.
   3. Asignar el `TenantId` correspondiente desde el `Tenant` validado (y rechazar inconsistencias o enlaces vencidos/inválidos con excepciones de aplicación mapeadas a su código HTTP correcto, como `400`/`404`/`409`/`422`, evitando `500`).
+  4. Permitir que el usuario seleccione el rol `USER` o `PATIENT`; la afiliación no requiere que exista previamente un perfil clínico de paciente.
 * Asegurar que los filtros globales de EF Core (`tenant_id`) no bloqueen por error la validación del token/tenant cuando se consulta o registra sin tenant autenticado previo.
 
 ---
