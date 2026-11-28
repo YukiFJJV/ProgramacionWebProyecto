@@ -16,90 +16,168 @@ internal static class PatientRecordDtoMapper
     public static RecordDetailResponseDto ToDetail(
         PatientRecord record,
         IReadOnlyList<Appointment> appointments,
-        int? effectiveRiskScore = null) => new()
+        int? effectiveRiskScore = null)
     {
-        RecordId = record.RecordId,
-        Patient = ToPatient(record.Patient),
-        Appointment = record.Appointment is null
-            ? null
-            : AppointmentDtoMapper.ToResponse(record.Appointment),
-        RiskScore = effectiveRiskScore ?? record.RiskScore,
-        Appointments = appointments.Select(AppointmentDtoMapper.ToResponse).ToList(),
-        Diagnoses = record.Diagnoses.Select(ToRecordDiagnosis).ToList(),
-        Prescriptions = record.Prescriptions.Select(ToPrescription).ToList()
-    };
+        ArgumentNullException.ThrowIfNull(record);
+        return ToDetail(
+            record,
+            appointments,
+            record.Patient,
+            record.Appointment,
+            effectiveRiskScore);
+    }
 
-    public static PrescriptionResponseDto ToPrescription(Prescription prescription) => new()
+    public static RecordDetailResponseDto ToDetail(
+        PatientRecord record,
+        IReadOnlyList<Appointment> appointments,
+        Patient? patient,
+        Appointment? appointment) =>
+        ToDetail(record, appointments, patient, appointment, null);
+
+    private static RecordDetailResponseDto ToDetail(
+        PatientRecord record,
+        IReadOnlyList<Appointment> appointments,
+        Patient? patient,
+        Appointment? appointment,
+        int? effectiveRiskScore)
     {
-        PrescriptionId = prescription.PrescriptionId,
-        RecordId = prescription.RecordId,
-        Medication = new MedicationResponseDto
+        ArgumentNullException.ThrowIfNull(record);
+
+        return new RecordDetailResponseDto
         {
-            MedicationId = prescription.Medication.MedicationId,
-            Name = prescription.Medication.Name,
-            Content = prescription.Medication.Content,
-            Presentation = prescription.Medication.Presentation,
-            Laboratory = prescription.Medication.Laboratory is null
+            RecordId = record.RecordId,
+            Patient = ToPatient(patient),
+            Appointment = appointment is null
                 ? null
-                : new LaboratoryResponseDto(
-                    prescription.Medication.Laboratory.LaboratoryId,
-                    prescription.Medication.Laboratory.Name,
-                    prescription.Medication.Laboratory.Phone is null
-                        ? null
-                        : new PhoneNumberResponseDto
-                        {
-                            PhoneId = prescription.Medication.Laboratory.Phone.PhoneId,
-                            PhoneNumber = prescription.Medication.Laboratory.Phone.Number
-                        }),
-            Ingredients = prescription.Medication.Ingredients
-                .Select(medicationIngredient => new IngredientResponseDto
-                {
-                    IngredientId = medicationIngredient.Ingredient.IngredientId,
-                    Name = medicationIngredient.Ingredient.Name
-                })
+                : AppointmentDtoMapper.ToResponse(appointment),
+            RiskScore = effectiveRiskScore ?? record.RiskScore,
+            Appointments = (appointments ?? Array.Empty<Appointment>())
+                .Where(item => item is not null)
+                .Select(AppointmentDtoMapper.ToResponse)
+                .ToList(),
+            Diagnoses = (record.Diagnoses ?? [])
+                .Where(item => item is not null)
+                .Select(ToRecordDiagnosis)
+                .ToList(),
+            Prescriptions = (record.Prescriptions ?? [])
+                .Where(item => item is not null)
+                .Select(ToPrescription)
                 .ToList()
-        },
-        Dosage = prescription.Dosage,
-        Quantity = prescription.Quantity
-    };
+        };
+    }
 
-    public static RecordDiagnosisResponseDto ToRecordDiagnosis(RecordDiagnosis recordDiagnosis) => new()
+    public static PrescriptionResponseDto ToPrescription(Prescription? prescription)
     {
-        RecordId = recordDiagnosis.RecordId,
-        Diagnosis = new DiagnosisDetailResponseDto
-        {
-            DiagnosisId = recordDiagnosis.Diagnosis.DiagnosisId,
-            Name = recordDiagnosis.Diagnosis.Name,
-            Description = recordDiagnosis.Diagnosis.Description
-        },
-        Notes = recordDiagnosis.Notes
-    };
+        ArgumentNullException.ThrowIfNull(prescription);
 
-    private static PatientResponseDto ToPatient(Patient patient) => new()
-    {
-        PatientId = patient.PatientId,
-        User = new UserResponseDto
-        {
-            UserId = patient.UserId,
-            TenantId = patient.TenantId,
-            Email = patient.User.Email,
-            FirstName = patient.User.FirstName,
-            LastName = patient.User.LastName,
-            Phone = patient.User.Phone is null
-                ? null
-                : new PhoneNumberResponseDto
-                {
-                    PhoneId = patient.User.Phone.PhoneId,
-                    PhoneNumber = patient.User.Phone.Number
-                },
-            Role = new RoleResponseDto
+        var medication = prescription.Medication
+            ?? throw new InvalidOperationException(
+                $"La prescripción {prescription.PrescriptionId} no tiene un medicamento cargado.");
+        var laboratory = medication.Laboratory;
+        var ingredients = (medication.Ingredients ?? Array.Empty<MedicationIngredient>())
+            .Where(item => item is not null)
+            .Select(item =>
             {
-                RoleId = patient.User.Role.RoleId,
-                Name = patient.User.Role.Name
-            }
-        },
-        BirthDate = patient.BirthDate,
-        Description = patient.Description,
-        Age = patient.AgeOn(DateOnly.FromDateTime(DateTime.UtcNow))
-    };
+                var ingredient = item.Ingredient
+                    ?? throw new InvalidOperationException(
+                        $"El medicamento {medication.MedicationId} tiene un ingrediente sin cargar.");
+                return new IngredientResponseDto
+                {
+                    IngredientId = ingredient.IngredientId,
+                    Name = ingredient.Name ?? string.Empty
+                };
+            })
+            .ToList();
+
+        return new PrescriptionResponseDto
+        {
+            PrescriptionId = prescription.PrescriptionId,
+            RecordId = prescription.RecordId,
+            Medication = new MedicationResponseDto
+            {
+                MedicationId = medication.MedicationId,
+                Name = medication.Name ?? string.Empty,
+                Content = medication.Content,
+                Presentation = medication.Presentation ?? string.Empty,
+                Laboratory = laboratory is null
+                    ? null
+                    : new LaboratoryResponseDto(
+                        laboratory.LaboratoryId,
+                        laboratory.Name ?? string.Empty,
+                        laboratory.Phone is null
+                            ? null
+                            : new PhoneNumberResponseDto
+                            {
+                                PhoneId = laboratory.Phone.PhoneId,
+                                PhoneNumber = laboratory.Phone.Number ?? string.Empty
+                            }),
+                Ingredients = ingredients
+            },
+            Dosage = prescription.Dosage,
+            Quantity = prescription.Quantity
+        };
+    }
+
+    public static RecordDiagnosisResponseDto ToRecordDiagnosis(RecordDiagnosis recordDiagnosis)
+    {
+        ArgumentNullException.ThrowIfNull(recordDiagnosis);
+
+        var diagnosis = recordDiagnosis.Diagnosis
+            ?? throw new InvalidOperationException(
+                $"El diagnóstico {recordDiagnosis.DiagnosisId} no está cargado en el expediente.");
+        return new RecordDiagnosisResponseDto
+        {
+            RecordId = recordDiagnosis.RecordId,
+            Diagnosis = new DiagnosisDetailResponseDto
+            {
+                DiagnosisId = diagnosis.DiagnosisId,
+                Name = diagnosis.Name ?? string.Empty,
+                Description = diagnosis.Description
+            },
+            Notes = recordDiagnosis.Notes
+        };
+    }
+
+    private static PatientResponseDto ToPatient(Patient? patient)
+    {
+        if (patient is null)
+        {
+            throw new PsyLink.Application.Common.Exceptions.NotFoundException(
+                "No se encontró el paciente asociado al expediente.");
+        }
+
+        var user = patient.User
+            ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException(
+                $"No se encontró el usuario asociado al paciente {patient.PatientId}.");
+        var role = user.Role
+            ?? throw new InvalidOperationException(
+                $"El usuario {user.UserId} no tiene un rol cargado.");
+        return new PatientResponseDto
+        {
+            PatientId = patient.PatientId,
+            User = new UserResponseDto
+            {
+                UserId = user.UserId,
+                TenantId = user.TenantId ?? patient.TenantId,
+                Email = user.Email ?? string.Empty,
+                FirstName = user.FirstName ?? string.Empty,
+                LastName = user.LastName ?? string.Empty,
+                Phone = user.Phone is null
+                    ? null
+                    : new PhoneNumberResponseDto
+                    {
+                        PhoneId = user.Phone.PhoneId,
+                        PhoneNumber = user.Phone.Number ?? string.Empty
+                    },
+                Role = new RoleResponseDto
+                {
+                    RoleId = role.RoleId,
+                    Name = role.Name ?? string.Empty
+                }
+            },
+            BirthDate = patient.BirthDate,
+            Description = patient.Description,
+            Age = patient.AgeOn(DateOnly.FromDateTime(DateTime.UtcNow))
+        };
+    }
 }

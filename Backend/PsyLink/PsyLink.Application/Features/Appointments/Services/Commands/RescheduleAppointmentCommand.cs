@@ -5,5 +5,8 @@ namespace PsyLink.Application.Features.Appointments.Services.Commands;
 
 public record RescheduleAppointmentCommand(
     Guid AppointmentId,
-    AppointmentUpdateRequestDto Update)
+    Guid? PsychologistId,
+    DateOnly? DateAt,
+    TimeOnly? StartsAt,
+    TimeOnly? EndsAt)
     : ICommand<AppointmentResponseDto>;

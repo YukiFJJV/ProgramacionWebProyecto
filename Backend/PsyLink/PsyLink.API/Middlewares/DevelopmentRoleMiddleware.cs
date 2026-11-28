@@ -43,6 +43,62 @@ public sealed class DevelopmentRoleMiddleware(RequestDelegate next)
             return;
         }
 
+        var isAuthenticated = context.User.Identity?.IsAuthenticated == true;
+        var incomingUserId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? context.User.FindFirstValue("sub");
+        if (!isAuthenticated ||
+            !Guid.TryParse(incomingUserId, out var userId) ||
+            userId == Guid.Empty)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "Authentication required",
+                    Detail = "X-Dev-Role can only override the role of a user authenticated with a valid bearer token.",
+                    Instance = context.Request.Path
+                },
+                context.RequestAborted);
+            return;
+        }
+
+        var incomingTenantId = context.User.FindFirstValue("tenant_id")
+            ?? context.User.FindFirstValue("TenantId");
+        if (!Guid.TryParse(incomingTenantId, out var authenticatedTenantId) ||
+            authenticatedTenantId == Guid.Empty)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "Invalid authenticated tenant",
+                    Detail = "The bearer token must contain a valid tenant_id claim.",
+                    Instance = context.Request.Path
+                },
+                context.RequestAborted);
+            return;
+        }
+
+        var tenantHeader = context.Request.Headers["X-Dev-Tenant-Id"].FirstOrDefault()?.Trim();
+        if (!string.IsNullOrWhiteSpace(tenantHeader) &&
+            (!Guid.TryParse(tenantHeader, out var requestedTenantId) ||
+             requestedTenantId != authenticatedTenantId))
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Development tenant does not match the bearer token",
+                    Detail = "X-Dev-Tenant-Id must match the authenticated tenant_id claim.",
+                    Instance = context.Request.Path
+                },
+                context.RequestAborted);
+            return;
+        }
+
         var claims = context.User.Claims
             .Where(claim =>
                 !claim.Type.Equals(ClaimTypes.Role, StringComparison.OrdinalIgnoreCase) &&
@@ -51,27 +107,16 @@ public sealed class DevelopmentRoleMiddleware(RequestDelegate next)
                 !claim.Type.Equals("role_id", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        var incomingUserId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? context.User.FindFirstValue("sub");
-        var userId = Guid.TryParse(incomingUserId, out var parsedUserId)
-            ? parsedUserId
-            : Guid.Empty;
-
         claims.RemoveAll(claim =>
             claim.Type.Equals(ClaimTypes.NameIdentifier, StringComparison.OrdinalIgnoreCase));
         claims.Add(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
-
-        var tenantHeader = context.Request.Headers["X-Dev-Tenant-Id"].FirstOrDefault()?.Trim();
-        var tenantId = Guid.TryParse(tenantHeader, out var parsedTenantId)
-            ? parsedTenantId.ToString()
-            : "5b4f23eb-1512-4178-85cc-9f72b3dff35c";
 
         claims.RemoveAll(claim =>
             claim.Type.Equals("tenant_id", StringComparison.OrdinalIgnoreCase) ||
             claim.Type.Equals("TenantId", StringComparison.OrdinalIgnoreCase));
 
-        claims.Add(new Claim("tenant_id", tenantId));
-        claims.Add(new Claim("TenantId", tenantId));
+        claims.Add(new Claim("tenant_id", authenticatedTenantId.ToString()));
+        claims.Add(new Claim("TenantId", authenticatedTenantId.ToString()));
         claims.Add(new Claim(ClaimTypes.Role, role.Name));
         claims.Add(new Claim("role", role.Name));
         claims.Add(new Claim("role_id", role.Id));

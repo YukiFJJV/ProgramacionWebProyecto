@@ -12,7 +12,7 @@ public class Appointment : ITenantScoped
     private Appointment(
         Guid appointmentId,
         Guid psychologistId,
-        Guid patientId,
+        Guid? patientId,
         Guid tenantId,
         DateOnly dateAt,
         TimeOnly startsAt,
@@ -30,7 +30,7 @@ public class Appointment : ITenantScoped
 
     public static Appointment Schedule(
         Guid psychologistId,
-        Guid patientId,
+        Guid? patientId,
         Guid tenantId,
         DateOnly dateAt,
         TimeOnly startsAt,
@@ -51,7 +51,7 @@ public class Appointment : ITenantScoped
 
     public Guid AppointmentId { get; private set; }
     public Guid PsychologistId { get; private set; }
-    public Guid PatientId { get; private set; }
+    public Guid? PatientId { get; private set; }
     public Guid TenantId { get; set; }
     public DateOnly DateAt { get; private set; }
     public TimeOnly StartsAt { get; private set; }
@@ -73,7 +73,7 @@ public class Appointment : ITenantScoped
     }
 
     public Psychologist Psychologist { get; set; } = null!;
-    public Patient Patient { get; set; } = null!;
+    public Patient? Patient { get; set; }
 
     public bool CanBeRescheduledByPatient => RescheduleCount < MaxPatientReschedules;
 

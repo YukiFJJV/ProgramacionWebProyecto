@@ -427,6 +427,20 @@ Content-Type: application/json
 
 ###
 
+### Create an unassigned appointment slot as the authenticated psychologist
+POST {{PsyLink.API_HostAddress}}/appointments
+Authorization: Bearer {{psychologistAccessToken}}
+Content-Type: application/json
+
+{
+  "patientId": null,
+  "dateAt": "2026-12-17",
+  "startsAt": "10:00:00",
+  "endsAt": "11:00:00"
+}
+
+###
+
 ### List appointments accessible to the authenticated psychologist
 GET {{PsyLink.API_HostAddress}}/appointments?dateFrom=2026-12-01&dateTo=2026-12-31&page=1&pageSize=20&sortDirection=asc
 Authorization: Bearer {{psychologistAccessToken}}
@@ -533,6 +547,7 @@ Authorization: Bearer {{patientAccessToken}}
 Content-Type: application/json
 
 {
+  "psychologistId": "{{psychologistId}}",
   "dateAt": "2026-12-15",
   "startsAt": "09:00:00",
   "endsAt": "10:00:00"

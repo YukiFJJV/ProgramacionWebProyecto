@@ -21,25 +21,31 @@ public sealed class RescheduleAppointmentHandler(
         RescheduleAppointmentCommand request,
         CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId;
-        if (tenantId is null ||
-            (currentUser.RoleName != RoleNames.Admin && currentUser.RoleName != RoleNames.Patient))
+        var roleName = currentUser.RoleName;
+        var isAdmin = string.Equals(roleName, RoleNames.Admin, StringComparison.OrdinalIgnoreCase);
+        var isPatient = string.Equals(roleName, RoleNames.Patient, StringComparison.OrdinalIgnoreCase);
+        var isPsychologist = string.Equals(roleName, RoleNames.Psychologist, StringComparison.OrdinalIgnoreCase);
+        if (!currentUser.IsAuthenticated ||
+            currentUser.UserId == Guid.Empty ||
+            currentUser.TenantId is not Guid tenantId ||
+            tenantId == Guid.Empty ||
+            (!isAdmin && !isPatient && !isPsychologist))
         {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere un administrador o paciente autenticado.");
+            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                "La operación requiere un administrador, paciente o psicólogo autenticado.");
         }
 
         var appointment = await appointmentRepository.GetByIdForTenantAsync(
                 request.AppointmentId,
-                tenantId.Value,
+                tenantId,
                 cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró la cita {request.AppointmentId}.");
 
-        var isPatient = currentUser.RoleName == RoleNames.Patient;
         if (isPatient)
         {
             var patient = await patientRepository.GetByUserIdAsync(
                     currentUser.UserId,
-                    tenantId.Value,
+                    tenantId,
                     cancellationToken)
                 ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException("No se encontró el perfil de paciente autenticado.");
             if (appointment.PatientId != patient.PatientId)
@@ -52,16 +58,36 @@ public sealed class RescheduleAppointmentHandler(
                 throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("El paciente solo puede reprogramar cada cita una vez.");
             }
         }
+        else if (isPsychologist)
+        {
+            var ownPsychologist = await psychologistRepository.GetByUserIdForTenantAsync(
+                    currentUser.UserId,
+                    tenantId,
+                    cancellationToken)
+                ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException(
+                    "No se encontró el perfil de psicólogo autenticado.");
+            if (appointment.PsychologistId != ownPsychologist.PsychologistId)
+            {
+                throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                    "El psicólogo solo puede reprogramar citas de su propia agenda.");
+            }
+        }
 
-        var targetPsychologistId = request.Update.PsychologistId ?? appointment.PsychologistId;
+        var targetPsychologistId = request.PsychologistId ?? appointment.PsychologistId;
+        if (targetPsychologistId != appointment.PsychologistId)
+        {
+            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
+                "El cambio de psicólogo no está permitido en esta operación.");
+        }
+
         var psychologist = await psychologistRepository.GetByIdForTenantAsync(
                 targetPsychologistId,
-                tenantId.Value,
+                tenantId,
                 cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el psicólogo {targetPsychologistId}.");
-        var dateAt = request.Update.DateAt ?? appointment.DateAt;
-        var startsAt = request.Update.StartsAt ?? appointment.StartsAt;
-        var endsAt = request.Update.EndsAt ?? appointment.EndsAt;
+        var dateAt = request.DateAt ?? appointment.DateAt;
+        var startsAt = request.StartsAt ?? appointment.StartsAt;
+        var endsAt = request.EndsAt ?? appointment.EndsAt;
 
         if (endsAt <= startsAt)
         {
@@ -70,7 +96,7 @@ public sealed class RescheduleAppointmentHandler(
 
         var schedules = await workScheduleRepository.GetByPsychologistAsync(
             targetPsychologistId,
-            tenantId.Value,
+            tenantId,
             cancellationToken);
         if (!schedules.Any(schedule => schedule.Covers(dateAt.ToWeekDay(), startsAt, endsAt)))
         {
@@ -89,11 +115,6 @@ public sealed class RescheduleAppointmentHandler(
         }
 
         appointment.Reschedule(dateAt, startsAt, endsAt);
-        if (targetPsychologistId != appointment.PsychologistId)
-        {
-            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
-                "El cambio de psicólogo no está permitido en esta operación.");
-        }
 
         if (!await appointmentRepository.UpdateIfNoOverlapAsync(appointment, cancellationToken))
         {

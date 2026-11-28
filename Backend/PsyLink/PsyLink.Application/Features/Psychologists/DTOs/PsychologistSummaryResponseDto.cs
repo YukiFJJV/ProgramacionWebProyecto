@@ -7,6 +7,6 @@ public class PsychologistSummaryResponseDto
     public Guid PsychologistId { get; set; }
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
-    public SpecialtyResponseDto Specialty { get; set; } = new();
+    public SpecialtyResponseDto? Specialty { get; set; }
     public string LicenseNumber { get; set; } = string.Empty;
 }

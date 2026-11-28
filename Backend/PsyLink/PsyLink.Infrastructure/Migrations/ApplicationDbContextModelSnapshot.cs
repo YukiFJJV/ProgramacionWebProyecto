@@ -192,7 +192,7 @@ namespace PsyLink.Infrastructure.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("ends_at");
 
-                    b.Property<Guid>("PatientId")
+                    b.Property<Guid?>("PatientId")
                         .HasColumnType("uuid")
                         .HasColumnName("patient_id");
 
@@ -1034,8 +1034,7 @@ namespace PsyLink.Infrastructure.Migrations
                     b.HasOne("PsyLink.Domain.Clinical.Patient", "Patient")
                         .WithMany("Appointments")
                         .HasForeignKey("PatientId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("PsyLink.Domain.Clinical.Psychologist", "Psychologist")
                         .WithMany("Appointments")

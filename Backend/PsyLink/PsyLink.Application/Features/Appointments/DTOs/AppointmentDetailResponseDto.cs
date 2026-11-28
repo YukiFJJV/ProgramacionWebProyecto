@@ -7,8 +7,8 @@ namespace PsyLink.Application.Features.Appointments.DTOs;
 public class AppointmentDetailResponseDto
 {
     public Guid AppointmentId { get; set; }
-    public PatientResponseDto Patient { get; set; } = new();
-    public PsychologistSummaryResponseDto Psychologist { get; set; } = new();
+    public PatientResponseDto? Patient { get; set; }
+    public PsychologistSummaryResponseDto? Psychologist { get; set; }
     public DateOnly DateAt { get; set; }
     public TimeOnly StartsAt { get; set; }
     public TimeOnly EndsAt { get; set; }

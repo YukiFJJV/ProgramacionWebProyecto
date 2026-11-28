@@ -36,6 +36,7 @@ public sealed class CreatePrescriptionHandler(
             medication.MedicationId,
             request.Prescription.Dosage?.Trim(),
             request.Prescription.Quantity);
+        prescription.Medication = medication;
         await prescriptionRepository.AddAsync(prescription, cancellationToken);
         return PatientRecordDtoMapper.ToPrescription(prescription);
     }

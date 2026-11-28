@@ -9,65 +9,119 @@ namespace PsyLink.Application.Features.Appointments.Services;
 
 internal static class AppointmentDtoMapper
 {
-    public static AppointmentResponseDto ToResponse(Appointment appointment) => new()
-    {
-        AppointmentId = appointment.AppointmentId,
-        PatientId = appointment.PatientId,
-        PatientName = $"{appointment.Patient.User.FirstName} {appointment.Patient.User.LastName}",
-        PsychologistId = appointment.PsychologistId,
-        PsychologistName = $"{appointment.Psychologist.User.FirstName} {appointment.Psychologist.User.LastName}",
-        DateAt = appointment.DateAt,
-        StartsAt = appointment.StartsAt,
-        EndsAt = appointment.EndsAt
-    };
+    public static AppointmentResponseDto ToResponse(Appointment appointment) =>
+        ToResponse(appointment, null, null);
 
-    public static AppointmentDetailResponseDto ToDetail(Appointment appointment) => new()
+    public static AppointmentResponseDto ToResponse(
+        Appointment appointment,
+        Patient? patient,
+        Psychologist? psychologist)
     {
-        AppointmentId = appointment.AppointmentId,
-        Patient = ToPatient(appointment.Patient),
-        Psychologist = new PsychologistSummaryResponseDto
-        {
-            PsychologistId = appointment.PsychologistId,
-            FirstName = appointment.Psychologist.User.FirstName,
-            LastName = appointment.Psychologist.User.LastName,
-            Specialty = new SpecialtyResponseDto
-            {
-                SpecialtyId = appointment.Psychologist.Specialty.SpecialtyId,
-                SpecialtyName = appointment.Psychologist.Specialty.SpecialtyName
-            },
-            LicenseNumber = appointment.Psychologist.LicenseNumber
-        },
-        DateAt = appointment.DateAt,
-        StartsAt = appointment.StartsAt,
-        EndsAt = appointment.EndsAt,
-        Status = appointment.Status
-    };
+        var patientUser = (patient ?? appointment.Patient)?.User;
+        var psychologistUser = (psychologist ?? appointment.Psychologist)?.User;
 
-    private static PatientResponseDto ToPatient(Patient patient) => new()
-    {
-        PatientId = patient.PatientId,
-        User = new UserResponseDto
+        return new AppointmentResponseDto
         {
-            UserId = patient.UserId,
-            TenantId = patient.TenantId,
-            Email = patient.User.Email,
-            FirstName = patient.User.FirstName,
-            LastName = patient.User.LastName,
-            Phone = patient.User.Phone is null
+            AppointmentId = appointment.AppointmentId,
+            PatientId = appointment.PatientId,
+            PatientName = patientUser is null
                 ? null
-                : new PhoneNumberResponseDto
-                {
-                    PhoneId = patient.User.Phone.PhoneId,
-                    PhoneNumber = patient.User.Phone.Number
-                },
-            Role = new RoleResponseDto
+                : $"{patientUser.FirstName} {patientUser.LastName}",
+            PsychologistId = appointment.PsychologistId,
+            PsychologistName = psychologistUser is null
+                ? null
+                : $"{psychologistUser.FirstName} {psychologistUser.LastName}",
+            DateAt = appointment.DateAt,
+            StartsAt = appointment.StartsAt,
+            EndsAt = appointment.EndsAt
+        };
+    }
+
+    public static AppointmentDetailResponseDto ToDetail(Appointment appointment)
+    {
+        var psychologist = appointment.Psychologist;
+        if (psychologist?.User is not { } psychologistUser)
+        {
+            return new AppointmentDetailResponseDto
             {
-                RoleId = patient.User.Role.RoleId,
-                Name = patient.User.Role.Name
-            }
-        },
-        BirthDate = patient.BirthDate,
-        Description = patient.Description,
-        Age = patient.AgeOn(DateOnly.FromDateTime(DateTime.UtcNow))
-    };
+                AppointmentId = appointment.AppointmentId,
+                Patient = ToPatient(appointment.Patient),
+                DateAt = appointment.DateAt,
+                StartsAt = appointment.StartsAt,
+                EndsAt = appointment.EndsAt,
+                Status = appointment.Status
+            };
+        }
+
+        return new AppointmentDetailResponseDto
+        {
+            AppointmentId = appointment.AppointmentId,
+            Patient = ToPatient(appointment.Patient),
+            Psychologist = new PsychologistSummaryResponseDto
+            {
+                PsychologistId = psychologist.PsychologistId,
+                FirstName = psychologistUser.FirstName,
+                LastName = psychologistUser.LastName,
+                Specialty = psychologist.Specialty is { } specialty
+                    ? new SpecialtyResponseDto
+                    {
+                        SpecialtyId = specialty.SpecialtyId,
+                        SpecialtyName = specialty.SpecialtyName
+                    }
+                    : null,
+                LicenseNumber = psychologist.LicenseNumber
+            },
+            DateAt = appointment.DateAt,
+            StartsAt = appointment.StartsAt,
+            EndsAt = appointment.EndsAt,
+            Status = appointment.Status
+        };
+    }
+
+    private static PatientResponseDto? ToPatient(Patient? patient)
+    {
+        if (patient?.User is not { } user)
+        {
+            return null;
+        }
+
+        return new PatientResponseDto
+        {
+            PatientId = patient.PatientId,
+            User = new UserResponseDto
+            {
+                UserId = user.UserId,
+                TenantId = user.TenantId ?? patient.TenantId,
+                Email = user.Email,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Phone = user.Phone is null
+                    ? null
+                    : new PhoneNumberResponseDto
+                    {
+                        PhoneId = user.Phone.PhoneId,
+                        PhoneNumber = user.Phone.Number
+                    },
+                Phones = (user.Phones.Count > 0 ? user.Phones : user.Phone is null
+                        ? []
+                        : [user.Phone])
+                    .Select(phone => new PhoneNumberResponseDto
+                    {
+                        PhoneId = phone.PhoneId,
+                        PhoneNumber = phone.Number
+                    })
+                    .ToList(),
+                Role = user.Role is null
+                    ? new RoleResponseDto()
+                    : new RoleResponseDto
+                    {
+                        RoleId = user.Role.RoleId,
+                        Name = user.Role.Name
+                    }
+            },
+            BirthDate = patient.BirthDate,
+            Description = patient.Description,
+            Age = patient.AgeOn(DateOnly.FromDateTime(DateTime.UtcNow))
+        };
+    }
 }

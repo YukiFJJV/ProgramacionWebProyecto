@@ -31,7 +31,7 @@ public class AppointmentConfiguration : IEntityTypeConfiguration<Appointment>
 
         builder.Property(a => a.PatientId)
             .HasColumnName("patient_id")
-            .IsRequired();
+            .IsRequired(false);
 
         builder.Property(a => a.TenantId)
             .HasColumnName("tenant_id")

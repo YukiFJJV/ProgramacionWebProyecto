@@ -19,10 +19,10 @@ public sealed class AppointmentRepository : IAppointmentRepository
     {
         return _context.Appointments
             .Include(a => a.Patient)
-                .ThenInclude(p => p.User)
+                .ThenInclude(p => p!.User)
                     .ThenInclude(u => u.Role)
             .Include(a => a.Patient)
-                .ThenInclude(p => p.User)
+                .ThenInclude(p => p!.User)
                     .ThenInclude(u => u.Phone)
             .Include(a => a.Psychologist)
                 .ThenInclude(p => p.User)
@@ -145,9 +145,11 @@ public sealed class AppointmentRepository : IAppointmentRepository
             var term = patientSearch.Trim().ToLower();
 
             query = query.Where(a =>
-                a.Patient.User.FirstName.ToLower().Contains(term) ||
-                a.Patient.User.LastName.ToLower().Contains(term) ||
-                a.Patient.User.Email.ToLower().Contains(term));
+                a.Patient != null &&
+                a.Patient.User != null &&
+                (a.Patient.User.FirstName.ToLower().Contains(term) ||
+                 a.Patient.User.LastName.ToLower().Contains(term) ||
+                 a.Patient.User.Email.ToLower().Contains(term)));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

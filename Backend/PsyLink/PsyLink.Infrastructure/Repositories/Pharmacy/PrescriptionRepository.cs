@@ -37,6 +37,11 @@ public sealed class PrescriptionRepository : IPrescriptionRepository
         Prescription prescription,
         CancellationToken cancellationToken = default)
     {
+        if (prescription.Medication is { } medication)
+        {
+            _context.Attach(medication);
+        }
+
         await _context.Prescriptions.AddAsync(
             prescription,
             cancellationToken);

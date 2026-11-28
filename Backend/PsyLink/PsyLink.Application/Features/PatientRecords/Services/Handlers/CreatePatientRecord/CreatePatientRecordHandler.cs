@@ -69,9 +69,7 @@ public sealed class CreatePatientRecordHandler(
             RecordId = Guid.NewGuid(),
             PatientId = patient.PatientId,
             TenantId = tenantId,
-            AppointmentId = appointment?.AppointmentId,
-            Patient = patient,
-            Appointment = appointment
+            AppointmentId = appointment?.AppointmentId
         };
         record.UpdateRiskScore(input.RiskScore);
         if (!await recordRepository.AddIfPatientHasNoRecordAsync(record, cancellationToken))
@@ -82,6 +80,10 @@ public sealed class CreatePatientRecordHandler(
         var appointments = appointment is null
             ? Array.Empty<Appointment>()
             : new[] { appointment };
-        return PatientRecordDtoMapper.ToDetail(record, appointments);
+        return PatientRecordDtoMapper.ToDetail(
+            record,
+            appointments,
+            patient,
+            appointment);
     }
 }

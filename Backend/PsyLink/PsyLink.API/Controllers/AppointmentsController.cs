@@ -74,7 +74,7 @@ public sealed class AppointmentsController(ISender mediator) : ControllerBase
     }
 
     [HttpPut("{appointmentId:guid}")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Patient)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.Patient + "," + Roles.Psychologist)]
     [EndpointSummary("Reschedule an appointment")]
     [EndpointDescription("Changes an appointment's date or time after checking tenant scope, work schedules, availability, and the patient's rescheduling limit.")]
     [ProducesResponseType<AppointmentResponseDto>(StatusCodes.Status200OK)]
@@ -84,11 +84,30 @@ public sealed class AppointmentsController(ISender mediator) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AppointmentResponseDto>> Reschedule(
         Guid appointmentId,
-        [FromBody] AppointmentUpdateRequestDto request,
+        [FromBody] AppointmentUpdateRequestDto? request,
         CancellationToken cancellationToken)
     {
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        if (request is null)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Request body is required."
+            });
+        }
+
         var result = await mediator.Send(
-            new RescheduleAppointmentCommand(appointmentId, request),
+            new RescheduleAppointmentCommand(
+                appointmentId,
+                request.PsychologistId,
+                request.DateAt,
+                request.StartsAt,
+                request.EndsAt),
             cancellationToken);
         return Ok(result);
     }

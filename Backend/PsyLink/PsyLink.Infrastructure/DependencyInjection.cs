@@ -23,14 +23,9 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         // CONNECTION STRING
-        var connectionString =
-            configuration.GetConnectionString("DefaultConnection");
-
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                "No se encontró la cadena de conexión DefaultConnection.");
-        }
+        var connectionString = NeonPostgresConnectionString.Normalize(
+            configuration["DATABASE_URL"]
+            ?? configuration.GetConnectionString("DefaultConnection"));
 
         // DATABASE
         services.AddDbContext<ApplicationDbContext>(options =>

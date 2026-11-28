@@ -10,6 +10,19 @@ public sealed class ApplicationDbContextFactory
 {
     public ApplicationDbContext CreateDbContext(string[] args)
     {
+        var currentDirectory = new DirectoryInfo(Directory.GetCurrentDirectory());
+        while (currentDirectory is not null)
+        {
+            var neonEnvPath = Path.Combine(currentDirectory.FullName, ".env.local");
+            if (File.Exists(neonEnvPath))
+            {
+                Env.Load(neonEnvPath);
+                break;
+            }
+
+            currentDirectory = currentDirectory.Parent;
+        }
+
         var candidates = new[]
         {
             Path.Combine(Directory.GetCurrentDirectory(), ".env"),
@@ -29,7 +42,9 @@ public sealed class ApplicationDbContextFactory
         }
 
         var connectionString =
-            Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+            Environment.GetEnvironmentVariable("DATABASE_URL_UNPOOLED")
+            ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+            ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
             ?? Env.GetString("ConnectionStrings__DefaultConnection");
 
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -39,7 +54,7 @@ public sealed class ApplicationDbContextFactory
         }
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(connectionString)
+            .UseNpgsql(NeonPostgresConnectionString.Normalize(connectionString))
             .Options;
 
         return new ApplicationDbContext(options, new DesignTimeCurrentUser());

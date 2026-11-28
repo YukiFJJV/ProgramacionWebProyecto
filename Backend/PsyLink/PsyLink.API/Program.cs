@@ -5,9 +5,21 @@ using PsyLink.Infrastructure;
 using Scalar.AspNetCore;
 using DotNetEnv;
 
-var builder = WebApplication.CreateBuilder(args);
+var currentDirectory = new DirectoryInfo(Directory.GetCurrentDirectory());
+while (currentDirectory is not null)
+{
+    var neonEnvPath = Path.Combine(currentDirectory.FullName, ".env.local");
+    if (File.Exists(neonEnvPath))
+    {
+        Env.Load(neonEnvPath);
+        break;
+    }
+
+    currentDirectory = currentDirectory.Parent;
+}
 
 Env.Load();
+var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApiServices(builder.Configuration);
