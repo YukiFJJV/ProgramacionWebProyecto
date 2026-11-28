@@ -115,20 +115,12 @@ Content-Type: application/json
 
 ###
 
-### Register a patient and account in one operation
+### Register a patient profile for the authenticated user
 POST {{PsyLink.API_HostAddress}}/patients
-Authorization: Bearer {{adminAccessToken}}
+Authorization: Bearer {{patientAccessToken}}
 Content-Type: application/json
 
 {
-  "user": {
-    "email": "patient@example.com",
-    "password": "SecurePass123",
-    "firstName": "Laura",
-    "lastName": "Martinez",
-    "phoneNumber": "22334456",
-    "roleId": "{{roleId}}"
-  },
   "birthDate": "1995-06-15",
   "description": "Alta de paciente"
 }

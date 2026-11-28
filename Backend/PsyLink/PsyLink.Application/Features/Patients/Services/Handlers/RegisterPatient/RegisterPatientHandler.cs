@@ -1,8 +1,7 @@
-using FluentValidation;
 using MediatR;
+using PsyLink.Application.Common.Exceptions;
 using PsyLink.Application.Features.Patients.DTOs;
 using PsyLink.Application.Features.Diagnoses.Services.Commands;
-using PsyLink.Application.Features.Users.Services.Handlers.CreateUser;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Identity;
@@ -13,7 +12,6 @@ public sealed class RegisterPatientHandler(
     IUserRepository userRepository,
     ITenantRepository tenantRepository,
     IPatientRepository patientRepository,
-    IPasswordHasher passwordHasher,
     ICurrentUserService currentUser)
     : IRequestHandler<RegisterPatientCommand, PatientResponseDto>
 {
@@ -21,63 +19,54 @@ public sealed class RegisterPatientHandler(
         RegisterPatientCommand request,
         CancellationToken cancellationToken)
     {
-        EnsureCompanyAdmin();
+        if (!currentUser.IsAuthenticated ||
+            currentUser.RoleName != RoleNames.Patient ||
+            currentUser.UserId == Guid.Empty ||
+            currentUser.TenantId is not Guid tenantId ||
+            tenantId == Guid.Empty)
+        {
+            throw new ForbiddenException(
+                "La operación requiere un paciente autenticado con un tenant válido.");
+        }
 
-        var tenantId = currentUser.TenantId
-            ?? throw new PsyLink.Application.Common.Exceptions.ConflictException("El usuario autenticado no tiene una empresa asignada.");
         var tenant = await tenantRepository.GetByIdAsync(tenantId, cancellationToken)
-            ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró la empresa {tenantId}.");
+            ?? throw new NotFoundException($"No se encontró la empresa {tenantId}.");
 
         if (!tenant.Active)
         {
-            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("No se pueden registrar pacientes en una empresa inactiva.");
+            throw new BusinessRuleException("No se pueden registrar pacientes en una empresa inactiva.");
         }
 
-        if (await userRepository.ExistsByEmailAsync(request.Patient.User.Email, cancellationToken))
+        var user = await userRepository.GetByIdForTenantForUpdateAsync(
+            currentUser.UserId,
+            tenantId,
+            cancellationToken)
+            ?? throw new NotFoundException(
+                "No se encontró el usuario autenticado en el tenant actual.");
+
+        if (!user.Active || user.Role?.Name != RoleNames.Patient)
         {
-            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("Ya existe una cuenta con ese correo electrónico.");
+            throw new ForbiddenException(
+                "El usuario autenticado no tiene una cuenta activa con rol PATIENT.");
         }
 
-        if (request.Patient.BirthDate > DateOnly.FromDateTime(DateTime.UtcNow))
+        if (await patientRepository.ExistsByUserIdAsync(user.UserId, cancellationToken))
         {
-            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("La fecha de nacimiento no puede ser futura.");
+            throw new ConflictException(
+                "El usuario autenticado ya tiene un perfil de paciente.");
         }
 
-        var role = await userRepository.GetRoleByNameAsync(RoleNames.Patient, cancellationToken)
-            ?? throw new PsyLink.Application.Common.Exceptions.ConflictException("No está configurado el rol PATIENT.");
-        var phone = string.IsNullOrWhiteSpace(request.Patient.User.PhoneNumber)
-            ? null
-            : new PhoneNumber
-            {
-                PhoneId = Guid.NewGuid(),
-                Number = request.Patient.User.PhoneNumber
-            };
-        var user = new User
-        {
-            UserId = Guid.NewGuid(),
-            TenantId = tenant.TenantId,
-            PhoneId = phone?.PhoneId,
-            Phone = phone,
-            RoleId = role.RoleId,
-            FirstName = request.Patient.User.FirstName,
-            LastName = request.Patient.User.LastName,
-            Email = request.Patient.User.Email,
-            PasswordHash = passwordHasher.Hash(request.Patient.User.Password),
-            Active = true
-        };
         var patient = new Patient
         {
             PatientId = Guid.NewGuid(),
             UserId = user.UserId,
             TenantId = tenant.TenantId,
-            BirthDate = request.Patient.BirthDate,
-            Description = request.Patient.Description,
+            BirthDate = request.BirthDate,
+            Description = request.Description,
             User = user
         };
 
-        await patientRepository.AddWithUserAsync(patient, user, cancellationToken);
-
-        user.Role = role;
+        await patientRepository.AddAsync(patient, cancellationToken);
         return new PatientResponseDto
         {
             PatientId = patient.PatientId,
@@ -86,13 +75,5 @@ public sealed class RegisterPatientHandler(
             Description = patient.Description,
             Age = patient.AgeOn(DateOnly.FromDateTime(DateTime.UtcNow))
         };
-    }
-
-    private void EnsureCompanyAdmin()
-    {
-        if (currentUser.RoleName != RoleNames.Admin || currentUser.TenantId is null)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere un administrador de empresa autenticado.");
-        }
     }
 }

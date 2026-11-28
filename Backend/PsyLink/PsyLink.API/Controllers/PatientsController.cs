@@ -20,20 +20,21 @@ namespace PsyLink.API.Controllers;
 public sealed class PatientsController(ISender mediator) : ControllerBase
 {
     [HttpPost]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Patient)]
     [EndpointSummary("Register a patient in the authenticated tenant")]
-    [EndpointDescription("Creates a PATIENT account and its profile in one operation.")]
+    [EndpointDescription("Creates a patient profile for the authenticated user's existing account.")]
     [ProducesResponseType<PatientResponseDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<PatientResponseDto>> Create(
         [FromBody] PatientCreateRequestDto request,
         CancellationToken cancellationToken)
     {
         var result = await mediator.Send(
-            new RegisterPatientCommand(request),
+            new RegisterPatientCommand(request.BirthDate, request.Description),
             cancellationToken);
         return CreatedAtAction(
             nameof(GetById),
