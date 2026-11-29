@@ -1,0 +1,43 @@
+import type { UserSession } from '../types/auth';
+
+interface SessionSummaryProps {
+  user: UserSession;
+  onSignOut: () => void;
+}
+
+export function SessionSummary({ user, onSignOut }: SessionSummaryProps) {
+  return (
+    <div aria-live="polite">
+      <div className="mb-8 flex h-14 w-14 items-center justify-center rounded-full bg-primary-fixed text-primary">
+        <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
+          verified_user
+        </span>
+      </div>
+      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+        Sesión iniciada
+      </p>
+      <h1 className="font-editorial text-4xl tracking-tight text-on-surface">
+        Hola, {user.firstName}.
+      </h1>
+      <p className="mt-3 text-sm leading-6 text-on-surface-variant">
+        Tu acceso a PsyLink está listo.
+      </p>
+      <div className="mt-8 rounded-xl bg-surface-container-low p-5">
+        <p className="font-semibold text-on-surface">
+          {user.firstName} {user.lastName}
+        </p>
+        <p className="mt-1 break-all text-sm text-on-surface-variant">{user.email}</p>
+        <span className="mt-4 inline-flex rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold text-on-primary-fixed">
+          {user.role.name}
+        </span>
+      </div>
+      <button
+        className="mt-7 w-full rounded-lg bg-surface-container px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high focus:outline-none focus:ring-2 focus:ring-primary/30"
+        onClick={onSignOut}
+        type="button"
+      >
+        Cerrar esta sesión
+      </button>
+    </div>
+  );
+}
