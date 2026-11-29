@@ -32,6 +32,17 @@ export function PatientRecordPage() {
           </p>
         )}
         {error && <PatientFeedback>{error}</PatientFeedback>}
+        {data && data.riskScore === 3 && (
+          <Link
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
+            to={`/appointments/new?patientId=${encodeURIComponent(data.patient.patientId)}`}
+          >
+            Programar atención urgente
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              event_available
+            </span>
+          </Link>
+        )}
         {data && <PatientRecordDetails record={data} />}
       </div>
     </main>

@@ -1,0 +1,98 @@
+import { apiRequest } from '../../../shared/api/httpClient';
+import type {
+  AppointmentAvailabilityDto,
+  AppointmentAvailabilityQueryDto,
+  AppointmentCreateRequestDto,
+  AppointmentPatientRecordContextDto,
+  AppointmentPsychologistContextDto,
+  AppointmentQueryDto,
+  AppointmentResponseDto,
+  AppointmentUpdateRequestDto,
+  PageResponseDto,
+} from '../types/appointments';
+
+export function getAppointments(
+  query: AppointmentQueryDto,
+  signal?: AbortSignal,
+): Promise<PageResponseDto<AppointmentResponseDto>> {
+  const searchParams = new URLSearchParams({
+    page: String(query.page),
+    pageSize: String(query.pageSize),
+    sortDirection: query.sortDirection,
+  });
+
+  if (query.search?.trim()) {
+    searchParams.set('search', query.search.trim());
+  }
+  if (query.dateFrom) {
+    searchParams.set('dateFrom', query.dateFrom);
+  }
+  if (query.dateTo) {
+    searchParams.set('dateTo', query.dateTo);
+  }
+
+  return apiRequest(`/appointments?${searchParams.toString()}`, { signal });
+}
+
+export function createAppointment(
+  request: AppointmentCreateRequestDto,
+): Promise<AppointmentResponseDto> {
+  return apiRequest('/appointments', {
+    method: 'POST',
+    body: JSON.stringify(request),
+  });
+}
+
+export function rescheduleAppointment(
+  appointmentId: string,
+  request: AppointmentUpdateRequestDto,
+): Promise<AppointmentResponseDto> {
+  return apiRequest(`/appointments/${encodeURIComponent(appointmentId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(request),
+  });
+}
+
+export function getPsychologistAvailability(
+  psychologistId: string,
+  query: AppointmentAvailabilityQueryDto,
+  signal?: AbortSignal,
+): Promise<AppointmentAvailabilityDto[]> {
+  const searchParams = new URLSearchParams({
+    dateFrom: query.dateFrom,
+    dateTo: query.dateTo,
+    durationMinutes: String(query.durationMinutes),
+    timezone: query.timezone,
+  });
+
+  return apiRequest(
+    `/psychologists/${encodeURIComponent(psychologistId)}/availability?${searchParams.toString()}`,
+    { signal },
+  );
+}
+
+export function getPsychologistContext(
+  psychologistId: string,
+  signal?: AbortSignal,
+): Promise<AppointmentPsychologistContextDto> {
+  return apiRequest(
+    `/psychologists/${encodeURIComponent(psychologistId)}`,
+    { signal },
+  );
+}
+
+export function getCurrentPsychologistContext(
+  signal?: AbortSignal,
+): Promise<AppointmentPsychologistContextDto> {
+  return apiRequest('/psychologists/me', { signal });
+}
+
+export function getPatientRecordContext(
+  patientId: string,
+  signal?: AbortSignal,
+): Promise<AppointmentPatientRecordContextDto> {
+  return apiRequest(
+    `/patients/${encodeURIComponent(patientId)}/record`,
+    { signal },
+  );
+}

@@ -114,6 +114,14 @@ export function SessionSummary({ user, onSignOut }: SessionSummaryProps) {
               Consultar pacientes
             </Link>
           )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/appointments"
+            >
+              Consultar agenda de citas
+            </Link>
+          )}
           <Link
             className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
             to="/users/assign-tenant"
@@ -218,12 +226,28 @@ export function SessionSummary({ user, onSignOut }: SessionSummaryProps) {
               Ver mi perfil profesional
             </Link>
           )}
+          {user.role.name === 'PSYCHOLOGIST' && (
+            <Link
+              className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
+              to="/appointments"
+            >
+              Administrar agenda de citas
+            </Link>
+          )}
           {user.role.name === 'PATIENT' && (
             <Link
               className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
               to="/patients/register"
             >
               Crear mi perfil de paciente
+            </Link>
+          )}
+          {user.role.name === 'PATIENT' && (
+            <Link
+              className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
+              to="/appointments"
+            >
+              Consultar o reservar citas
             </Link>
           )}
           <Link

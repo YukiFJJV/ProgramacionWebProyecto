@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { getPsychologistAvailability } from '../api/psychologistsApi';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import { usePsychologistMutation } from '../hooks/usePsychologistMutation';
 import type {
   AvailabilityQueryDto,
@@ -29,6 +31,7 @@ function formatDateTime(value: string, timezone: string) {
 export function PsychologistAvailability({
   psychologistId,
 }: PsychologistAvailabilityProps) {
+  const { role } = useAuth();
   const [dateFrom, setDateFrom] = useState(dateOffset(0));
   const [dateTo, setDateTo] = useState(dateOffset(7));
   const [durationMinutes, setDurationMinutes] = useState('60');
@@ -101,6 +104,17 @@ export function PsychologistAvailability({
           El rango de fechas no puede superar 31 días; la zona horaria inicial
           sigue el valor predeterminado del backend.
         </p>
+        {role === 'PATIENT' && (
+          <Link
+            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
+            to={`/appointments/new?psychologistId=${encodeURIComponent(psychologistId)}`}
+          >
+            Reservar con este psicólogo
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              event_available
+            </span>
+          </Link>
+        )}
       </div>
       <form className="space-y-5" onSubmit={handleSubmit}>
         <div className="grid gap-5 sm:grid-cols-2">

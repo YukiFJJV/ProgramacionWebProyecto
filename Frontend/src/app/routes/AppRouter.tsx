@@ -34,6 +34,16 @@ import { DiagnosisStatusesPage } from '../../features/diagnosis-statuses/pages/D
 import { DiagnosesPage } from '../../features/diagnoses/pages/DiagnosesPage';
 import { ProtectedRoute } from '../../shared/auth/ProtectedRoute';
 
+const AppointmentsPage = lazy(() =>
+  import('../../features/appointments/pages/AppointmentsPage').then(
+    (module) => ({ default: module.AppointmentsPage }),
+  ),
+);
+const AppointmentBookingPage = lazy(() =>
+  import('../../features/appointments/pages/AppointmentBookingPage').then(
+    (module) => ({ default: module.AppointmentBookingPage }),
+  ),
+);
 const DiagnosisDetailsPage = lazy(() =>
   import('../../features/diagnoses/pages/DiagnosisDetailsPage').then(
     (module) => ({ default: module.DiagnosisDetailsPage }),
@@ -162,6 +172,40 @@ export function AppRouter() {
         element={
           <ProtectedRoute allowedRoles={['PSYCHOLOGIST']}>
             <RecordsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/appointments"
+        element={
+          <ProtectedRoute
+            allowedRoles={['ADMIN', 'PSYCHOLOGIST', 'PATIENT']}
+          >
+            <Suspense
+              fallback={
+                <p aria-live="polite" className="p-8 text-sm text-on-surface-variant">
+                  Cargando agenda…
+                </p>
+              }
+            >
+              <AppointmentsPage />
+            </Suspense>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/appointments/new"
+        element={
+          <ProtectedRoute allowedRoles={['PSYCHOLOGIST', 'PATIENT']}>
+            <Suspense
+              fallback={
+                <p aria-live="polite" className="p-8 text-sm text-on-surface-variant">
+                  Preparando la cita…
+                </p>
+              }
+            >
+              <AppointmentBookingPage />
+            </Suspense>
           </ProtectedRoute>
         }
       />
