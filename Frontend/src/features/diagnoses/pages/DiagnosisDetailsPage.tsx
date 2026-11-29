@@ -111,7 +111,7 @@ export function DiagnosisDetailsPage() {
         {diagnosis && (
           <>
             <DiagnosisDetails diagnosis={diagnosis} />
-            {role === 'ADMIN' && (
+            {(role === 'ADMIN' || role === 'SUPER_ADMIN') && (
               <>
                 <DiagnosisUpdateForm
                   diagnosis={diagnosis}

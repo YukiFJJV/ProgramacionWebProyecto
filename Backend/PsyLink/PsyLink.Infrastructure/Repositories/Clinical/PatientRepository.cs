@@ -17,7 +17,7 @@ public sealed class PatientRepository : IPatientRepository
 
     public Task<Patient?> GetByIdForTenantAsync(
         Guid patientId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default)
     {
         return _context.Patients
@@ -27,8 +27,8 @@ public sealed class PatientRepository : IPatientRepository
             .Include(p => p.User)
                 .ThenInclude(u => u.Phone)
             .FirstOrDefaultAsync(
-                p => p.PatientId == patientId
-                     && p.TenantId == tenantId,
+                    p => p.PatientId == patientId &&
+                         (tenantId == null || p.TenantId == tenantId),
                 cancellationToken);
     }
 
@@ -110,6 +110,19 @@ public sealed class PatientRepository : IPatientRepository
                 cancellationToken);
     }
 
+    public Task<Patient?> GetByUserIdForSelfServiceForUpdateAsync(
+        Guid userId,
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Patients
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                patient => patient.UserId == userId &&
+                           patient.TenantId == tenantId,
+                cancellationToken);
+    }
+
     public Task<bool> ExistsByUserIdAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
@@ -148,7 +161,7 @@ public sealed class PatientRepository : IPatientRepository
     }
 
     public async Task<(IReadOnlyList<Patient> Patients, int TotalCount)> SearchByTenantAsync(
-        Guid tenantId,
+        Guid? tenantId,
         string? search,
         Guid? psychologistId,
         int page,
@@ -159,19 +172,24 @@ public sealed class PatientRepository : IPatientRepository
         CancellationToken cancellationToken = default)
     {
         var query = _context.Patients
-            .Where(patient => patient.TenantId == tenantId);
+            .AsQueryable();
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(patient => patient.TenantId == tenantId.Value);
+        }
 
         if (psychologistId.HasValue)
         {
             query = query.Where(patient => patient.Appointments.Any(appointment =>
-                appointment.TenantId == tenantId &&
-                appointment.PsychologistId == psychologistId.Value));
+                appointment.PsychologistId == psychologistId.Value &&
+                (!tenantId.HasValue || appointment.TenantId == tenantId.Value)));
         }
 
         if (psychologistUserId.HasValue)
         {
             query = query.Where(patient => patient.Appointments.Any(appointment =>
-                appointment.TenantId == tenantId &&
+                (!tenantId.HasValue || appointment.TenantId == tenantId.Value) &&
                 appointment.Psychologist.UserId == psychologistUserId.Value));
         }
 

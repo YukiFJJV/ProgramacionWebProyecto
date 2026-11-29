@@ -3,6 +3,7 @@ using PsyLink.Application.Features.Psychologists.DTOs;
 using PsyLink.Application.Features.Psychologists.Services.Queries;
 using PsyLink.Application.Features.Shared.DTOs;
 using PsyLink.Application.Features.Specialties.DTOs;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -17,18 +18,25 @@ public sealed class GetPsychologistsHandler(
         GetPsychologistsQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId;
-        if ((currentUser.RoleName != RoleNames.Admin &&
-             currentUser.RoleName != RoleNames.Patient &&
-             currentUser.RoleName != RoleNames.Psychologist) ||
-            tenantId is null)
+        Guid? tenantId;
+        if (currentUser.RoleName is RoleNames.Admin or RoleNames.SuperAdmin)
+        {
+            tenantId = AdminTenantScope.Resolve(currentUser);
+        }
+        else if ((currentUser.RoleName is RoleNames.User or RoleNames.Patient or RoleNames.Psychologist) &&
+                 currentUser.TenantId is Guid currentTenantId &&
+                 currentTenantId != Guid.Empty)
+        {
+            tenantId = currentTenantId;
+        }
+        else
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
                 "La operación requiere un usuario autenticado dentro de una empresa.");
         }
 
         var (psychologists, totalCount) = await psychologistRepository.SearchByTenantAsync(
-            tenantId.Value,
+            tenantId,
             request.Search,
             request.SpecialtyId,
             request.AvailableOn,

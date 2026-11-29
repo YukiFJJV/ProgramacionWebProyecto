@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { DiagnosisResponseDto } from '../types/diagnoses';
 
 interface DiagnosisCardProps {
@@ -6,6 +7,8 @@ interface DiagnosisCardProps {
 }
 
 export function DiagnosisCard({ diagnosis }: DiagnosisCardProps) {
+  const { role } = useAuth();
+
   return (
     <article className="flex h-full flex-col justify-between gap-5 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
       <div>
@@ -15,9 +18,11 @@ export function DiagnosisCard({ diagnosis }: DiagnosisCardProps) {
         <h2 className="mt-2 font-editorial text-xl tracking-tight text-on-surface">
           {diagnosis.name}
         </h2>
-        <p className="mt-3 break-all font-mono text-xs text-on-surface-variant">
-          ID: {diagnosis.diagnosisId}
-        </p>
+        {role === 'SUPER_ADMIN' && (
+          <p className="mt-3 break-all font-mono text-xs text-on-surface-variant">
+            ID: {diagnosis.diagnosisId}
+          </p>
+        )}
       </div>
       <Link
         className="inline-flex items-center gap-2 self-start rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"

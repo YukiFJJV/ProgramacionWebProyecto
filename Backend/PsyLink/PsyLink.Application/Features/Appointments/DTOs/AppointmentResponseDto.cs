@@ -1,3 +1,5 @@
+using PsyLink.Domain.Clinical;
+
 namespace PsyLink.Application.Features.Appointments.DTOs;
 
 public class AppointmentResponseDto
@@ -10,4 +12,5 @@ public class AppointmentResponseDto
     public DateOnly DateAt { get; set; }
     public TimeOnly StartsAt { get; set; }
     public TimeOnly EndsAt { get; set; }
+    public AppointmentStatus Status { get; set; }
 }

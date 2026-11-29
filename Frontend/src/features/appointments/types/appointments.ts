@@ -7,10 +7,19 @@ export interface AppointmentResponseDto {
   dateAt: string;
   startsAt: string;
   endsAt: string;
+  status: AppointmentStatus;
 }
+
+export type AppointmentStatus =
+  | 'Pending'
+  | 'Confirmed'
+  | 'Cancelled'
+  | 'Completed';
 
 export interface AppointmentQueryDto {
   search?: string;
+  patientId?: string;
+  psychologistId?: string;
   dateFrom?: string;
   dateTo?: string;
   page: number;

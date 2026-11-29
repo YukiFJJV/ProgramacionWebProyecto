@@ -24,6 +24,12 @@ export function getAppointments(
   if (query.search?.trim()) {
     searchParams.set('search', query.search.trim());
   }
+  if (query.patientId) {
+    searchParams.set('patientId', query.patientId);
+  }
+  if (query.psychologistId) {
+    searchParams.set('psychologistId', query.psychologistId);
+  }
   if (query.dateFrom) {
     searchParams.set('dateFrom', query.dateFrom);
   }
@@ -51,6 +57,15 @@ export function rescheduleAppointment(
     method: 'PUT',
     body: JSON.stringify(request),
   });
+}
+
+export function confirmAppointment(
+  appointmentId: string,
+): Promise<AppointmentResponseDto> {
+  return apiRequest(
+    `/appointments/${encodeURIComponent(appointmentId)}/confirm`,
+    { method: 'POST' },
+  );
 }
 
 export function getPsychologistAvailability(

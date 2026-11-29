@@ -5,6 +5,8 @@ import type {
   UserQueryDto,
   UserSortField,
 } from '../types/users';
+import { useRoles } from '../../roles/hooks/useRoles';
+import { FeedbackMessage } from './FeedbackMessage';
 import { UserField } from './UserField';
 
 interface UsersFiltersProps {
@@ -12,8 +14,6 @@ interface UsersFiltersProps {
   isLoading: boolean;
   onApply: (query: UserQueryDto) => void;
 }
-
-const guidPattern = '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}';
 
 function isUserSortField(value: string): value is UserSortField {
   return ['firstName', 'lastName', 'email', 'role'].includes(value);
@@ -35,6 +35,7 @@ export function UsersFilters({
     initialQuery.sortDirection,
   );
   const [pageSize, setPageSize] = useState(initialQuery.pageSize);
+  const roles = useRoles();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,17 +65,23 @@ export function UsersFilters({
           type: 'search',
         }}
       />
-      <UserField
-        id="roleId"
-        label="ID de rol (opcional)"
-        onChange={setRoleId}
-        value={roleId}
-        inputProps={{
-          pattern: guidPattern,
-          placeholder: 'UUID',
-          title: 'Ingresa un UUID válido de rol.',
-        }}
-      />
+      <label className="text-sm font-semibold text-on-surface" htmlFor="roleId">
+        Rol
+        <select
+          className="mt-2 w-full rounded-lg bg-surface-container-lowest px-4 py-3 text-sm font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
+          disabled={roles.isLoading || !roles.data}
+          id="roleId"
+          onChange={(event) => setRoleId(event.target.value)}
+          value={roleId}
+        >
+          <option value="">Todos los roles</option>
+          {roles.data?.map((role) => (
+            <option key={role.roleId} value={role.roleId}>
+              {role.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="text-sm font-semibold text-on-surface" htmlFor="sortBy">
         Ordenar por
         <select
@@ -133,6 +140,11 @@ export function UsersFilters({
           Filtrar
         </button>
       </div>
+      {roles.error && (
+        <div className="md:col-span-2 xl:col-span-5">
+          <FeedbackMessage tone="error">{roles.error}</FeedbackMessage>
+        </div>
+      )}
     </form>
   );
 }

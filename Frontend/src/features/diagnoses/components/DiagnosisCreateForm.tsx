@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type {
   DiagnosisDetailResponseDto,
   DiagnosisRequestDto,
@@ -18,6 +19,7 @@ export function DiagnosisCreateForm({
   isLoading,
   onSubmit,
 }: DiagnosisCreateFormProps) {
+  const { role } = useAuth();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -59,7 +61,9 @@ export function DiagnosisCreateForm({
       )}
       {createdDiagnosis && (
         <DiagnosisFeedback tone="success">
-          {`Se creó “${createdDiagnosis.name}” (ID: ${createdDiagnosis.diagnosisId}).`}
+          {role === 'SUPER_ADMIN'
+            ? `Se creó “${createdDiagnosis.name}” (ID: ${createdDiagnosis.diagnosisId}).`
+            : `Se creó “${createdDiagnosis.name}”.`}
         </DiagnosisFeedback>
       )}
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit}>

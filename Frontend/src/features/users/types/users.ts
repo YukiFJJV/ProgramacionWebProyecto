@@ -52,6 +52,22 @@ export interface UserUpdateRequestDto {
   roleId?: string | null;
   birthDate?: string | null;
   active?: boolean | null;
+  specialtyId?: string | null;
+  licenseNumber?: string | null;
+}
+
+export interface MyProfileResponseDto {
+  email: string;
+  firstName: string;
+  lastName: string;
+  birthDate: string | null;
+}
+
+export interface MyProfileUpdateRequestDto {
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  birthDate?: string;
 }
 
 export type UserSortField = 'firstName' | 'lastName' | 'email' | 'role';

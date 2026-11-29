@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { AppointmentResponseDto } from '../types/records';
 
 interface RecordAppointmentsListProps {
@@ -7,6 +8,8 @@ interface RecordAppointmentsListProps {
 export function RecordAppointmentsList({
   appointments,
 }: RecordAppointmentsListProps) {
+  const { role } = useAuth();
+
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-4">
@@ -32,9 +35,11 @@ export function RecordAppointmentsList({
               <p className="mt-2 text-sm text-on-surface-variant">
                 {appointment.psychologistName ?? 'Psicólogo asignado'}
               </p>
-              <p className="mt-2 break-all text-xs text-outline">
-                {appointment.appointmentId}
-              </p>
+              {role === 'SUPER_ADMIN' && (
+                <p className="mt-2 break-all text-xs text-outline">
+                  {appointment.appointmentId}
+                </p>
+              )}
             </li>
           ))}
         </ul>

@@ -16,7 +16,7 @@ namespace PsyLink.API.Controllers;
 public sealed class MedicationsController(ISender mediator) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist)]
     [EndpointSummary("List medications in the catalog")]
     [EndpointDescription("Searches medications by name, laboratory, or active ingredient and returns a paginated result.")]
     [ProducesResponseType<PageResponseDto<MedicationResponseDto>>(StatusCodes.Status200OK)]
@@ -32,7 +32,7 @@ public sealed class MedicationsController(ISender mediator) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Create a medication")]
     [EndpointDescription("Creates a medication and links it to existing active ingredients and an optional laboratory.")]
     [ProducesResponseType<MedicationResponseDto>(StatusCodes.Status201Created)]

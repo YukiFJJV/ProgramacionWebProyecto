@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type {
   LaboratoryResponseDto,
   UpdateLaboratoryRequestDto,
@@ -26,6 +27,7 @@ export function LaboratoryCard({
   updateIsLoading,
 }: LaboratoryCardProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const { role } = useAuth();
 
   return (
     <article className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
@@ -42,9 +44,11 @@ export function LaboratoryCard({
               ? `Teléfono: ${laboratory.phone.phoneNumber}`
               : 'Sin teléfono asociado'}
           </p>
-          <p className="mt-2 break-all text-xs text-outline">
-            ID: {laboratory.laboratoryId}
-          </p>
+          {role === 'SUPER_ADMIN' && (
+            <p className="mt-2 break-all text-xs text-outline">
+              ID: {laboratory.laboratoryId}
+            </p>
+          )}
         </div>
         {!isEditing && (
           <div className="flex flex-wrap gap-2">

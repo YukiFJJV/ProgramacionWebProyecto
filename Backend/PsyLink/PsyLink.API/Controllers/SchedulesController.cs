@@ -8,12 +8,12 @@ using PsyLink.Application.Features.Schedules.DTOs;
 namespace PsyLink.API.Controllers;
 
 [ApiController]
-[Authorize(Roles = Roles.Admin)]
+[Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
 [Route("schedules")]
 public sealed class SchedulesController(ISender mediator) : ControllerBase
 {
     [HttpPut("{scheduleId:guid}")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Update a weekly schedule block")]
     [EndpointDescription("Updates a schedule block belonging to the authenticated tenant, rejecting overlapping times.")]
     [ProducesResponseType<ScheduleResponseDto>(StatusCodes.Status200OK)]

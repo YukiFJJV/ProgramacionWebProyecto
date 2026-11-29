@@ -8,13 +8,13 @@ using PsyLink.API.Authorization;
 namespace PsyLink.API.Controllers;
 
 [ApiController]
-[Authorize(Roles = Roles.Admin)]
+[Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
 [Route("roles")]
 public sealed class RolesController(ISender mediator) : ControllerBase
 {
     [HttpGet]
     [EndpointSummary("List roles assignable by an administrator")]
-    [EndpointDescription("Returns assignable roles for the tenant administrator, excluding SUPER_ADMIN.")]
+    [EndpointDescription("Returns assignable roles for administrators, excluding SUPER_ADMIN.")]
     [ProducesResponseType<IReadOnlyList<RoleResponseDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]

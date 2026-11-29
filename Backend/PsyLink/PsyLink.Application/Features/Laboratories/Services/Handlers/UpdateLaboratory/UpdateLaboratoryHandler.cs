@@ -1,5 +1,6 @@
 using MediatR;
 using PsyLink.Application.Common.Exceptions;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Features.Laboratories.DTOs;
 using PsyLink.Application.Features.Laboratories.Services.Commands;
 using PsyLink.Application.Features.Laboratories.Services;
@@ -38,9 +39,6 @@ public sealed class UpdateLaboratoryHandler(
 
     private void EnsureAdmin()
     {
-        if (currentUser.RoleName != RoleNames.Admin)
-        {
-            throw new ForbiddenException("La operación requiere el rol ADMIN.");
-        }
+        _ = AdminTenantScope.Resolve(currentUser);
     }
 }

@@ -3,6 +3,7 @@ using MediatR;
 using PsyLink.Application.Features.Schedules.DTOs;
 using PsyLink.Application.Features.Schedules.Services.Commands;
 using PsyLink.Application.Features.Schedules.Services.Handlers.CreateWorkSchedule;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -17,12 +18,13 @@ public sealed class UpdateWorkScheduleHandler(
         UpdateWorkScheduleCommand request,
         CancellationToken cancellationToken)
     {
-        var tenantId = EnsureCompanyAdmin();
+        var tenantScope = AdminTenantScope.Resolve(currentUser);
         var schedule = await workScheduleRepository.GetByIdForTenantAsync(
                 request.ScheduleId,
-                tenantId,
+                tenantScope,
                 cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el horario {request.ScheduleId}.");
+        var tenantId = schedule.TenantId;
 
         var overlapping = await workScheduleRepository.GetOverlappingAsync(
             schedule.PsychologistId,
@@ -50,13 +52,4 @@ public sealed class UpdateWorkScheduleHandler(
         return CreateWorkScheduleHandler.ToResponse(schedule);
     }
 
-    private Guid EnsureCompanyAdmin()
-    {
-        if (currentUser.RoleName != RoleNames.Admin || currentUser.TenantId is null)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere un administrador de empresa autenticado.");
-        }
-
-        return currentUser.TenantId.Value;
-    }
 }

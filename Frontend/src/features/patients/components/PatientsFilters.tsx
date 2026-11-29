@@ -10,7 +10,6 @@ interface PatientsFiltersProps {
 
 export function PatientsFilters({ onApply }: PatientsFiltersProps) {
   const [search, setSearch] = useState('');
-  const [psychologistId, setPsychologistId] = useState('');
   const [pageSize, setPageSize] = useState(20);
   const [sortBy, setSortBy] = useState<PatientSortBy>('firstName');
   const [sortDirection, setSortDirection] =
@@ -20,7 +19,6 @@ export function PatientsFilters({ onApply }: PatientsFiltersProps) {
     event.preventDefault();
     onApply({
       search,
-      psychologistId,
       page: 1,
       pageSize,
       sortBy,
@@ -41,15 +39,6 @@ export function PatientsFilters({ onApply }: PatientsFiltersProps) {
           placeholder="Nombre o correo"
           type="search"
           value={search}
-        />
-      </label>
-      <label className="grid gap-2 text-sm font-medium text-on-surface">
-        ID de psicólogo (opcional)
-        <input
-          className="rounded-lg bg-surface-container-low px-4 py-3 font-mono text-sm text-on-surface placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
-          onChange={(event) => setPsychologistId(event.target.value)}
-          placeholder="GUID"
-          value={psychologistId}
         />
       </label>
       <div className="grid grid-cols-2 gap-3">

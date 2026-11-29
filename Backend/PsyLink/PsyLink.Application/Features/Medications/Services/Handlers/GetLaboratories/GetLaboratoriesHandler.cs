@@ -2,6 +2,7 @@ using MediatR;
 using PsyLink.Application.Features.Laboratories.DTOs;
 using PsyLink.Application.Features.Laboratories.Services;
 using PsyLink.Application.Features.Medications.Services.Queries;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -27,9 +28,6 @@ public sealed class GetLaboratoriesHandler(
 
     private void EnsureAdmin()
     {
-        if (currentUser.RoleName != RoleNames.Admin)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere el rol ADMIN.");
-        }
+        _ = AdminTenantScope.Resolve(currentUser);
     }
 }

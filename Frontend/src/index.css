@@ -26,3 +26,31 @@ button,
 input {
   font: inherit;
 }
+
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app-shell-content > main {
+  min-height: calc(100dvh - 5rem);
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+@media (max-width: 640px) {
+  #app-shell-content > main {
+    padding: 1.25rem 1rem 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

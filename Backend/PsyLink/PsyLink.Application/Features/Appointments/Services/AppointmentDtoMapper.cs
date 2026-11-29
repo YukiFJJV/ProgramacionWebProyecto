@@ -33,7 +33,8 @@ internal static class AppointmentDtoMapper
                 : $"{psychologistUser.FirstName} {psychologistUser.LastName}",
             DateAt = appointment.DateAt,
             StartsAt = appointment.StartsAt,
-            EndsAt = appointment.EndsAt
+            EndsAt = appointment.EndsAt,
+            Status = appointment.Status
         };
     }
 

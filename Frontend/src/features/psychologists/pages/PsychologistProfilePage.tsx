@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../../shared/auth/AuthContext';
+import { UpcomingAppointmentsPanel } from '../../appointments/components';
 import {
   PsychologistAvailability,
   PsychologistFeedback,
@@ -26,8 +27,15 @@ export function PsychologistProfilePage({
 
   const canManageSchedule =
     role === 'ADMIN' ||
+    role === 'SUPER_ADMIN' ||
     (role === 'PSYCHOLOGIST' &&
       profile.data?.user.userId === user?.userId);
+  const appointmentsRole =
+    role === 'ADMIN' || role === 'SUPER_ADMIN'
+      ? role
+      : role === 'PSYCHOLOGIST' && currentUser
+        ? role
+        : null;
 
   if (profile.isLoading) {
     return (
@@ -120,11 +128,21 @@ export function PsychologistProfilePage({
                   {psychologist.biography}
                 </p>
               )}
-              <p className="mt-4 break-all text-xs text-outline">
-                ID del perfil: {psychologist.psychologistId}
-              </p>
+              {role === 'SUPER_ADMIN' && (
+                <p className="mt-4 break-all text-xs text-outline">
+                  ID del perfil: {psychologist.psychologistId}
+                </p>
+              )}
             </div>
           </div>
+          {(role === 'ADMIN' || role === 'SUPER_ADMIN') && (
+            <Link
+              className="mt-5 inline-flex rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to={`/users/assign-tenant?userId=${encodeURIComponent(psychologist.user.userId)}`}
+            >
+              Asignar a una empresa
+            </Link>
+          )}
         </section>
 
         {canManageSchedule && (
@@ -139,7 +157,16 @@ export function PsychologistProfilePage({
           isLoading={scheduleState.isLoading}
           schedules={scheduleState.data}
         />
-        <PsychologistAvailability psychologistId={psychologist.psychologistId} />
+        {appointmentsRole && (
+          <UpcomingAppointmentsPanel
+            psychologistId={psychologist.psychologistId}
+            role={appointmentsRole}
+            title="Citas agendadas"
+          />
+        )}
+        {role === 'PATIENT' && (
+          <PsychologistAvailability psychologistId={psychologist.psychologistId} />
+        )}
       </div>
     </main>
   );

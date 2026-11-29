@@ -2,6 +2,7 @@ using MediatR;
 using PsyLink.Application.Features.Psychologists.DTOs;
 using PsyLink.Application.Features.Psychologists.Services.Queries;
 using PsyLink.Application.Features.Psychologists.Services;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -17,19 +18,26 @@ public sealed class GetPsychologistProfileHandler(
         GetPsychologistProfileQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId;
-        if ((currentUser.RoleName != RoleNames.Admin &&
-             currentUser.RoleName != RoleNames.Patient &&
-             currentUser.RoleName != RoleNames.Psychologist) ||
-            tenantId is null)
+        Guid? tenantId;
+        if (currentUser.RoleName is RoleNames.Admin or RoleNames.SuperAdmin)
+        {
+            tenantId = AdminTenantScope.Resolve(currentUser);
+        }
+        else if ((currentUser.RoleName is RoleNames.User or RoleNames.Patient or RoleNames.Psychologist) &&
+                 currentUser.TenantId is Guid currentTenantId &&
+                 currentTenantId != Guid.Empty)
+        {
+            tenantId = currentTenantId;
+        }
+        else
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
-                "La consulta del perfil requiere un administrador, paciente o psicólogo autenticado.");
+                "La consulta del perfil requiere un usuario, paciente, psicólogo o administrador autenticado.");
         }
 
         var psychologist = await psychologistRepository.GetByIdForTenantAsync(
                 request.PsychologistId,
-                tenantId.Value,
+                tenantId,
                 cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el psicólogo {request.PsychologistId}.");
 
@@ -40,7 +48,7 @@ public sealed class GetPsychologistProfileHandler(
 
         var schedules = await workScheduleRepository.GetByPsychologistAsync(
             psychologist.PsychologistId,
-            tenantId.Value,
+            psychologist.TenantId,
             cancellationToken);
 
         return PsychologistProfileResponseMapper.ToResponse(psychologist, schedules);

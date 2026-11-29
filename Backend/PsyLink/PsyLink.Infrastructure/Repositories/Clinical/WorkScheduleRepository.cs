@@ -18,13 +18,13 @@ public sealed class WorkScheduleRepository : IWorkScheduleRepository
 
     public Task<WorkSchedule?> GetByIdForTenantAsync(
         Guid scheduleId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default)
     {
         return _context.WorkSchedules
             .FirstOrDefaultAsync(
                 s => s.ScheduleId == scheduleId &&
-                     s.TenantId == tenantId,
+                     (tenantId == null || s.TenantId == tenantId),
                 cancellationToken);
     }
 

@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { TenantRegistrationLinkLookupDto } from '../types/tenants';
 
 interface TenantRegistrationLinkStatusProps {
@@ -18,6 +19,8 @@ function formatDate(value: string | null): string {
 export function TenantRegistrationLinkStatus({
   link,
 }: TenantRegistrationLinkStatusProps) {
+  const { role } = useAuth();
+
   return (
     <section className="rounded-2xl bg-surface-container-lowest p-6 shadow-sm sm:p-8">
       <div className="flex items-start gap-3">
@@ -26,9 +29,11 @@ export function TenantRegistrationLinkStatus({
         </span>
         <div>
           <h2 className="font-editorial text-2xl tracking-tight">{link.tenantName}</h2>
-          <p className="mt-2 break-all text-sm text-on-surface-variant">
-            ID del tenant: {link.tenantId}
-          </p>
+          {role === 'SUPER_ADMIN' && (
+            <p className="mt-2 break-all text-sm text-on-surface-variant">
+              ID de empresa: {link.tenantId}
+            </p>
+          )}
         </div>
       </div>
       <span

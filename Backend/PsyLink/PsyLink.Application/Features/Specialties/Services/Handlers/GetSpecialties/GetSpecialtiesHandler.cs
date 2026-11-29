@@ -16,11 +16,13 @@ public sealed class GetSpecialtiesHandler(
         CancellationToken cancellationToken)
     {
         if (currentUser.RoleName != RoleNames.Admin &&
+            currentUser.RoleName != RoleNames.SuperAdmin &&
             currentUser.RoleName != RoleNames.Psychologist &&
-            currentUser.RoleName != RoleNames.Patient)
+            currentUser.RoleName != RoleNames.Patient &&
+            currentUser.RoleName != RoleNames.User)
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
-                "La operación requiere el rol ADMIN, PSYCHOLOGIST o PATIENT.");
+                "La operación requiere un usuario, paciente, psicólogo o administrador autenticado.");
         }
 
         var specialties = await specialtyRepository.GetAllAsync(cancellationToken);

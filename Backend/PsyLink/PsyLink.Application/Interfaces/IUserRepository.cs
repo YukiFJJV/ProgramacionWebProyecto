@@ -14,12 +14,20 @@ public interface IUserRepository
 
     Task<User?> GetByIdForTenantAsync(
         Guid userId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default);
 
     Task<User?> GetByIdForTenantForUpdateAsync(
         Guid userId,
-        Guid tenantId,
+        Guid? tenantId,
+        CancellationToken cancellationToken = default);
+
+    Task<User?> GetByIdForSelfServiceAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<User?> GetByIdForSelfServiceForUpdateAsync(
+        Guid userId,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<User>> GetByTenantIdIgnoringQueryFiltersAsync(
@@ -27,7 +35,7 @@ public interface IUserRepository
         CancellationToken cancellationToken = default);
 
     Task<(IReadOnlyList<User> Items, int TotalCount)> SearchByTenantAsync(
-        Guid tenantId,
+        Guid? tenantId,
         string? search,
         Guid? roleId,
         int page,
@@ -45,6 +53,11 @@ public interface IUserRepository
     Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default);
 
     Task<bool> ExistsByEmailAsync(
+        string email,
+        Guid excludingUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> ExistsByEmailForSelfServiceAsync(
         string email,
         Guid excludingUserId,
         CancellationToken cancellationToken = default);

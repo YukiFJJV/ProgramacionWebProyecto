@@ -3,6 +3,7 @@ using MediatR;
 using PsyLink.Application.Features.Appointments.DTOs;
 using PsyLink.Application.Features.Appointments.Services.Commands;
 using PsyLink.Application.Features.Appointments.Services.Handlers.CreateAppointment;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Identity;
@@ -23,23 +24,38 @@ public sealed class RescheduleAppointmentHandler(
     {
         var roleName = currentUser.RoleName;
         var isAdmin = string.Equals(roleName, RoleNames.Admin, StringComparison.OrdinalIgnoreCase);
+        var isSuperAdmin = string.Equals(roleName, RoleNames.SuperAdmin, StringComparison.OrdinalIgnoreCase);
         var isPatient = string.Equals(roleName, RoleNames.Patient, StringComparison.OrdinalIgnoreCase);
         var isPsychologist = string.Equals(roleName, RoleNames.Psychologist, StringComparison.OrdinalIgnoreCase);
         if (!currentUser.IsAuthenticated ||
             currentUser.UserId == Guid.Empty ||
-            currentUser.TenantId is not Guid tenantId ||
-            tenantId == Guid.Empty ||
-            (!isAdmin && !isPatient && !isPsychologist))
+            (!isAdmin && !isSuperAdmin && !isPatient && !isPsychologist))
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
                 "La operación requiere un administrador, paciente o psicólogo autenticado.");
         }
 
+        Guid? tenantScope;
+        if (isAdmin || isSuperAdmin)
+        {
+            tenantScope = AdminTenantScope.Resolve(currentUser);
+        }
+        else if (currentUser.TenantId is Guid userTenantId && userTenantId != Guid.Empty)
+        {
+            tenantScope = userTenantId;
+        }
+        else
+        {
+            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                "La operación requiere acceso a una empresa.");
+        }
+
         var appointment = await appointmentRepository.GetByIdForTenantAsync(
                 request.AppointmentId,
-                tenantId,
+                tenantScope,
                 cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró la cita {request.AppointmentId}.");
+        var tenantId = appointment.TenantId;
 
         if (isPatient)
         {

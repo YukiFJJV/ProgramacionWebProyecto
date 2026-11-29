@@ -4,6 +4,7 @@ using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Features.Users.Services.Commands;
 using PsyLink.Application.Features.Users.Shared;
 using PsyLink.Application.Interfaces;
+using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Identity;
 
 namespace PsyLink.Application.Features.Users.Services.Handlers.AssignUserToTenant;
@@ -11,6 +12,7 @@ namespace PsyLink.Application.Features.Users.Services.Handlers.AssignUserToTenan
 public sealed class AssignUserToTenantHandler(
     IUserRepository userRepository,
     IPatientRepository patientRepository,
+    IPsychologistRepository psychologistRepository,
     ITenantRepository tenantRepository,
     ICurrentUserService currentUser)
     : IRequestHandler<AssignUserToTenantCommand, UserResponseDto>
@@ -51,10 +53,10 @@ public sealed class AssignUserToTenantHandler(
             cancellationToken)
             ?? throw new NotFoundException($"No se encontró el usuario {request.UserId}.");
 
-        if (user.Role.Name is not (RoleNames.User or RoleNames.Patient))
+        if (user.Role.Name is not (RoleNames.User or RoleNames.Patient or RoleNames.Psychologist))
         {
             throw new BusinessRuleException(
-                "Solo se pueden afiliar usuarios con rol USER o PATIENT.");
+                "Solo se pueden afiliar usuarios con rol USER, PATIENT o PSYCHOLOGIST.");
         }
 
         if (user.TenantId != tenant.TenantId &&
@@ -77,6 +79,18 @@ public sealed class AssignUserToTenantHandler(
         if (patient is not null)
         {
             patient.TenantId = tenant.TenantId;
+        }
+
+        if (user.Role.Name == RoleNames.Psychologist)
+        {
+            var psychologist =
+                await psychologistRepository.GetByUserIdForTenantAssignmentAsync(
+                    user.UserId,
+                    cancellationToken)
+                ?? throw new NotFoundException(
+                    "No se encontró el perfil profesional asociado al usuario.");
+            psychologist.TenantId = tenant.TenantId;
+            psychologist.Tenant = tenant;
         }
 
         await userRepository.SaveChangesAsync(cancellationToken);

@@ -3,6 +3,7 @@
     "build": "dotnet build Backend/PsyLink/PsyLink.slnx -c Release"
   },
   "dependencies": {
+    "@microsoft/signalr": "^11.0.0",
     "@neon/config": "^1.14.8",
     "@neon/env": "^2.1.11"
   }

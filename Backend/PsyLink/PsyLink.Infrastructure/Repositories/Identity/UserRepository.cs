@@ -64,7 +64,7 @@ public sealed class UserRepository : IUserRepository
 
     public Task<User?> GetByIdForTenantAsync(
         Guid userId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default)
     {
         return _context.Users
@@ -73,13 +73,15 @@ public sealed class UserRepository : IUserRepository
             .Include(user => user.Phones)
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                user => user.UserId == userId && user.TenantId == tenantId,
+                user => user.UserId == userId &&
+                        user.TenantId != null &&
+                        (tenantId == null || user.TenantId == tenantId),
                 cancellationToken);
     }
 
     public Task<User?> GetByIdForTenantForUpdateAsync(
         Guid userId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default)
     {
         return _context.Users
@@ -87,8 +89,27 @@ public sealed class UserRepository : IUserRepository
             .Include(user => user.Phone)
             .Include(user => user.Phones)
             .FirstOrDefaultAsync(
-                user => user.UserId == userId && user.TenantId == tenantId,
+                user => user.UserId == userId &&
+                        user.TenantId != null &&
+                        (tenantId == null || user.TenantId == tenantId),
                 cancellationToken);
+    }
+
+    public Task<User?> GetByIdForSelfServiceAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return SelfServiceUserQuery()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(user => user.UserId == userId, cancellationToken);
+    }
+
+    public Task<User?> GetByIdForSelfServiceForUpdateAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return SelfServiceUserQuery()
+            .FirstOrDefaultAsync(user => user.UserId == userId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<User>> GetByTenantIdIgnoringQueryFiltersAsync(
@@ -102,7 +123,7 @@ public sealed class UserRepository : IUserRepository
     }
 
     public async Task<(IReadOnlyList<User> Items, int TotalCount)> SearchByTenantAsync(
-        Guid tenantId,
+        Guid? tenantId,
         string? search,
         Guid? roleId,
         int page,
@@ -112,7 +133,13 @@ public sealed class UserRepository : IUserRepository
         CancellationToken cancellationToken = default)
     {
         var usersQuery = _context.Users
-            .Where(user => user.TenantId == tenantId);
+            .Where(user => user.TenantId != null &&
+                           user.Role.Name != RoleNames.SuperAdmin);
+
+        if (tenantId.HasValue)
+        {
+            usersQuery = usersQuery.Where(user => user.TenantId == tenantId.Value);
+        }
 
         if (roleId.HasValue)
         {
@@ -136,8 +163,8 @@ public sealed class UserRepository : IUserRepository
                 ? usersQuery.OrderByDescending(user => user.LastName)
                 : usersQuery.OrderBy(user => user.LastName),
             "email" => descending
-                ? usersQuery.OrderByDescending(user => user.Email)
-                : usersQuery.OrderBy(user => user.Email),
+                ? usersQuery.OrderByDescending(user => user.Email.ToLower())
+                : usersQuery.OrderBy(user => user.Email.ToLower()),
             "role" => descending
                 ? usersQuery.OrderByDescending(user => user.Role.Name)
                 : usersQuery.OrderBy(user => user.Role.Name),
@@ -185,7 +212,9 @@ public sealed class UserRepository : IUserRepository
     {
         return await _context.Roles
             .AsNoTracking()
-            .Where(r => r.Name != RoleNames.SuperAdmin)
+            .Where(r => r.Name == RoleNames.User ||
+                        r.Name == RoleNames.Patient ||
+                        r.Name == RoleNames.Psychologist)
             .OrderBy(r => r.Name)
             .ToListAsync(cancellationToken);
     }
@@ -210,6 +239,21 @@ public sealed class UserRepository : IUserRepository
         var normalizedEmail = email.Trim().ToLower();
 
         return _context.Users
+            .AnyAsync(
+                user => user.UserId != excludingUserId &&
+                    user.Email.ToLower() == normalizedEmail,
+                cancellationToken);
+    }
+
+    public Task<bool> ExistsByEmailForSelfServiceAsync(
+        string email,
+        Guid excludingUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLower();
+
+        return _context.Users
+            .IgnoreQueryFilters()
             .AnyAsync(
                 user => user.UserId != excludingUserId &&
                     user.Email.ToLower() == normalizedEmail,
@@ -246,4 +290,10 @@ public sealed class UserRepository : IUserRepository
         return _context.SaveChangesAsync(cancellationToken);
     }
 
+    private IQueryable<User> SelfServiceUserQuery() =>
+        _context.Users
+            .IgnoreQueryFilters()
+            .Include(user => user.Role)
+            .Include(user => user.Phone)
+            .Include(user => user.Phones);
 }

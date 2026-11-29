@@ -4,6 +4,8 @@ import type {
   UserResponseDto,
   UserUpdateRequestDto,
 } from '../types/users';
+import { useRoles } from '../../roles/hooks/useRoles';
+import { useSpecialties } from '../../specialties/hooks/useSpecialties';
 import { FeedbackMessage } from './FeedbackMessage';
 import { UserField } from './UserField';
 
@@ -15,7 +17,11 @@ interface UserUpdateFormProps {
   user: UserResponseDto;
 }
 
-const guidPattern = '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}';
+const roleLabels: Record<string, string> = {
+  USER: 'Usuario',
+  PATIENT: 'Paciente',
+  PSYCHOLOGIST: 'Psicólogo',
+};
 
 export function UserUpdateForm({
   error,
@@ -30,7 +36,13 @@ export function UserUpdateForm({
   const [phoneNumber, setPhoneNumber] = useState(user.phone?.phoneNumber ?? '');
   const [roleId, setRoleId] = useState('');
   const [birthDate, setBirthDate] = useState('');
+  const [specialtyId, setSpecialtyId] = useState('');
+  const [licenseNumber, setLicenseNumber] = useState('');
   const [active, setActive] = useState('');
+  const roles = useRoles();
+  const specialties = useSpecialties();
+  const selectedRole = roles.data?.find((role) => role.roleId === roleId);
+  const isAssigningPsychologist = selectedRole?.name === 'PSYCHOLOGIST';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,7 +52,8 @@ export function UserUpdateForm({
       lastName: lastName.trim(),
       ...(phoneNumber && { phoneNumber }),
       ...(roleId && { roleId }),
-      ...(roleId && birthDate && { birthDate }),
+      ...(selectedRole?.name === 'PATIENT' && birthDate && { birthDate }),
+      ...(isAssigningPsychologist && { specialtyId, licenseNumber: licenseNumber.trim() }),
       ...(active && { active: active === 'true' }),
     });
   }
@@ -85,27 +98,90 @@ export function UserUpdateForm({
           type: 'tel',
         }}
       />
-      <UserField
-        id="roleId"
-        label="Nuevo ID de rol (opcional)"
-        onChange={setRoleId}
-        value={roleId}
-        helperText="Déjalo vacío para conservar el rol actual. No se consulta el catálogo de roles en este módulo."
-        inputProps={{
-          pattern: guidPattern,
-          placeholder: 'UUID del rol',
-          title: 'Ingresa un UUID válido de rol.',
-        }}
-      />
+      <label className="block text-sm font-semibold text-on-surface" htmlFor="roleId">
+        Nuevo rol (opcional)
+        <select
+          className="mt-2 w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm font-normal text-on-surface outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={roles.isLoading || !roles.data}
+          id="roleId"
+          onChange={(event) => setRoleId(event.target.value)}
+          value={roleId}
+        >
+          <option value="">Sin cambios</option>
+          {roles.data?.map((role) => (
+            <option key={role.roleId} value={role.roleId}>
+              {roleLabels[role.name] ?? role.name}
+            </option>
+          ))}
+        </select>
+        <span className="mt-2 block text-xs font-normal text-on-surface-variant">
+          Los roles asignables se obtienen del sistema.
+        </span>
+      </label>
+      {roles.error && <FeedbackMessage tone="error">{roles.error}</FeedbackMessage>}
+      {isAssigningPsychologist && (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <label
+            className="block text-sm font-semibold text-on-surface"
+            htmlFor="specialtyId"
+          >
+            Especialidad
+            <select
+              className="mt-2 w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm font-normal text-on-surface outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20"
+              disabled={specialties.isLoading || !specialties.data?.length}
+              id="specialtyId"
+              onChange={(event) => setSpecialtyId(event.target.value)}
+              required
+              value={specialtyId}
+            >
+              <option value="" disabled>
+                {specialties.isLoading
+                  ? 'Cargando especialidades…'
+                  : 'Selecciona una especialidad'}
+              </option>
+              {specialties.data?.map((specialty) => (
+                <option key={specialty.specialtyId} value={specialty.specialtyId}>
+                  {specialty.specialtyName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <UserField
+            id="licenseNumber"
+            label="Número de licencia"
+            onChange={setLicenseNumber}
+            value={licenseNumber}
+            inputProps={{
+              autoComplete: 'off',
+              maxLength: 6,
+              minLength: 6,
+              pattern: '.{6}',
+              required: true,
+              title: 'Debe contener exactamente 6 caracteres.',
+            }}
+          />
+        </div>
+      )}
+      {isAssigningPsychologist && specialties.error && (
+        <FeedbackMessage tone="error">{specialties.error}</FeedbackMessage>
+      )}
+      {isAssigningPsychologist &&
+        !specialties.isLoading &&
+        specialties.data?.length === 0 && (
+          <FeedbackMessage tone="error">
+            No hay especialidades registradas para crear el perfil profesional.
+          </FeedbackMessage>
+        )}
       <UserField
         id="birthDate"
-        label="Fecha de nacimiento (si el nuevo rol es PATIENT)"
+        label="Fecha de nacimiento (si el nuevo rol es paciente)"
         onChange={setBirthDate}
         value={birthDate}
-        helperText="Solo se envía al cambiar el rol; el servidor la requiere si crea un perfil de paciente."
+        helperText="Se requiere para crear el perfil asociado al rol de paciente."
         inputProps={{
-          disabled: !roleId,
+          disabled: selectedRole?.name !== 'PATIENT',
           max: new Date().toISOString().slice(0, 10),
+          required: selectedRole?.name === 'PATIENT',
           type: 'date',
         }}
       />
@@ -130,7 +206,11 @@ export function UserUpdateForm({
 
       <button
         className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
-        disabled={isLoading}
+        disabled={
+          isLoading ||
+          (isAssigningPsychologist &&
+            (specialties.isLoading || !specialties.data?.length))
+        }
         type="submit"
       >
         {isLoading ? 'Guardando…' : 'Guardar cambios'}

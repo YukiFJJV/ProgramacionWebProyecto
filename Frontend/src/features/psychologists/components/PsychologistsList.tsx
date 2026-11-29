@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { PsychologistSummaryResponseDto } from '../types/psychologists';
 
 interface PsychologistsListProps {
@@ -8,6 +9,8 @@ interface PsychologistsListProps {
 export function PsychologistsList({
   psychologists,
 }: PsychologistsListProps) {
+  const { role } = useAuth();
+
   if (psychologists.length === 0) {
     return (
       <p className="rounded-xl bg-surface-container-lowest p-8 text-center text-sm text-on-surface-variant">
@@ -43,9 +46,11 @@ export function PsychologistsList({
               <p className="mt-3 text-xs text-outline">
                 Licencia: {psychologist.licenseNumber}
               </p>
-              <p className="mt-2 break-all text-xs text-outline">
-                {psychologist.psychologistId}
-              </p>
+              {role === 'SUPER_ADMIN' && (
+                <p className="mt-2 break-all text-xs text-outline">
+                  {psychologist.psychologistId}
+                </p>
+              )}
               <Link
                 className="mt-5 inline-flex rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
                 to={`/psychologists/${encodeURIComponent(psychologist.psychologistId)}`}

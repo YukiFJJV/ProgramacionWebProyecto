@@ -3,8 +3,8 @@ using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Features.Users.Services.Handlers.CreateUser;
 using PsyLink.Application.Features.Users.Services.Handlers.GetUsers;
 using PsyLink.Application.Features.Users.Services.Queries;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
-using PsyLink.Domain.Identity;
 
 namespace PsyLink.Application.Features.Users.Services.Handlers.GetUserById;
 
@@ -17,7 +17,7 @@ public sealed class GetUserByIdHandler(
         GetUserByIdQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = GetUsersHandler.EnsureCompanyAdmin(currentUser);
+        var tenantId = AdminTenantScope.Resolve(currentUser);
         var user = await userRepository.GetByIdForTenantAsync(
             request.UserId,
             tenantId,

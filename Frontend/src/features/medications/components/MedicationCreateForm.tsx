@@ -3,10 +3,12 @@ import type {
   MedicationCreateRequestDto,
   MedicationResponseDto,
 } from '../types/medications';
+import type { MedicationCatalogs } from '../hooks/useMedicationCatalogs';
 import { MedicationCard } from './MedicationCard';
 import { MedicationFeedback } from './MedicationFeedback';
 
 interface MedicationCreateFormProps {
+  catalogs: MedicationCatalogs;
   error: string | null;
   isLoading: boolean;
   onSubmit: (
@@ -14,9 +16,8 @@ interface MedicationCreateFormProps {
   ) => Promise<MedicationResponseDto | null>;
 }
 
-const guidPattern = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-
 export function MedicationCreateForm({
+  catalogs,
   error,
   isLoading,
   onSubmit,
@@ -25,7 +26,7 @@ export function MedicationCreateForm({
   const [content, setContent] = useState('');
   const [presentation, setPresentation] = useState('');
   const [laboratoryId, setLaboratoryId] = useState('');
-  const [ingredientIdsText, setIngredientIdsText] = useState('');
+  const [ingredientIds, setIngredientIds] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [createdMedication, setCreatedMedication] =
     useState<MedicationResponseDto | null>(null);
@@ -35,29 +36,6 @@ export function MedicationCreateForm({
     setFormError(null);
     setCreatedMedication(null);
 
-    const trimmedLaboratoryId = laboratoryId.trim();
-    if (trimmedLaboratoryId && !guidPattern.test(trimmedLaboratoryId)) {
-      setFormError('El ID del laboratorio debe ser un GUID válido.');
-      return;
-    }
-
-    const ingredientIds = ingredientIdsText
-      .split(/[\s,;]+/)
-      .map((ingredientId) => ingredientId.trim())
-      .filter(Boolean);
-    if (ingredientIds.some((ingredientId) => !guidPattern.test(ingredientId))) {
-      setFormError('Cada ID de principio activo debe ser un GUID válido.');
-      return;
-    }
-
-    const normalizedIngredientIds = ingredientIds.map((ingredientId) =>
-      ingredientId.toLowerCase(),
-    );
-    if (new Set(normalizedIngredientIds).size !== normalizedIngredientIds.length) {
-      setFormError('No puedes repetir un principio activo.');
-      return;
-    }
-
     const numericContent = Number(content);
     if (!Number.isInteger(numericContent) || numericContent <= 0) {
       setFormError('El contenido debe ser un número entero mayor que cero.');
@@ -65,7 +43,7 @@ export function MedicationCreateForm({
     }
 
     const medication = await onSubmit({
-      laboratoryId: trimmedLaboratoryId || null,
+      laboratoryId: laboratoryId || null,
       name: name.trim(),
       content: numericContent,
       presentation: presentation.trim(),
@@ -77,7 +55,7 @@ export function MedicationCreateForm({
       setContent('');
       setPresentation('');
       setLaboratoryId('');
-      setIngredientIdsText('');
+      setIngredientIds([]);
     }
   }
 
@@ -91,12 +69,13 @@ export function MedicationCreateForm({
           Registrar medicamento
         </h2>
         <p className="mt-2 text-sm leading-6 text-on-surface-variant">
-          Los IDs de laboratorio y principios activos deben existir en el
-          catálogo. Esta pantalla usa únicamente los endpoints de medicamentos.
+          Elige las asociaciones desde los catálogos registrados.
         </p>
       </div>
-      {(error || formError) && (
-        <MedicationFeedback>{formError ?? error ?? ''}</MedicationFeedback>
+      {(error || formError || catalogs.error) && (
+        <MedicationFeedback>
+          {formError ?? error ?? catalogs.error ?? ''}
+        </MedicationFeedback>
       )}
       {createdMedication && (
         <div className="space-y-3">
@@ -137,27 +116,57 @@ export function MedicationCreateForm({
             value={presentation}
           />
         </label>
-        <label className="grid gap-2 text-sm font-medium text-on-surface">
-          ID de laboratorio (opcional)
-          <input
-            className="rounded-lg bg-surface-container-low px-4 py-3 font-mono text-sm placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
+        <label className="grid gap-2 text-sm font-medium text-on-surface" htmlFor="medication-laboratory">
+          Laboratorio (opcional)
+          <select
+            className="rounded-lg bg-surface-container-low px-4 py-3 text-sm focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
+            id="medication-laboratory"
             onChange={(event) => setLaboratoryId(event.target.value)}
-            placeholder="GUID"
             value={laboratoryId}
-          />
+          >
+            <option value="">Sin laboratorio asociado</option>
+            {catalogs.laboratories?.map((laboratory) => (
+              <option
+                key={laboratory.laboratoryId}
+                value={laboratory.laboratoryId}
+              >
+                {laboratory.name}
+              </option>
+            ))}
+          </select>
         </label>
-        <label className="grid gap-2 text-sm font-medium text-on-surface">
-          IDs de principios activos
-          <textarea
-            className="min-h-24 rounded-lg bg-surface-container-low px-4 py-3 font-mono text-sm placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
-            onChange={(event) => setIngredientIdsText(event.target.value)}
-            placeholder="GUIDs separados por coma o espacio"
-            value={ingredientIdsText}
-          />
+        <label className="grid gap-2 text-sm font-medium text-on-surface" htmlFor="medication-ingredients">
+          Principios activos
+          <select
+            className="min-h-28 rounded-lg bg-surface-container-low px-4 py-3 text-sm focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
+            id="medication-ingredients"
+            multiple
+            onChange={(event) =>
+              setIngredientIds(
+                Array.from(
+                  event.currentTarget.selectedOptions,
+                  (option) => option.value,
+                ),
+              )
+            }
+            value={ingredientIds}
+          >
+            {catalogs.activeIngredients?.map((ingredient) => (
+              <option
+                key={ingredient.ingredientId}
+                value={ingredient.ingredientId}
+              >
+                {ingredient.name}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs font-normal text-on-surface-variant">
+            Puedes seleccionar varios.
+          </span>
         </label>
         <button
           className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-wait disabled:opacity-60 sm:col-span-2"
-          disabled={isLoading}
+          disabled={isLoading || catalogs.isLoading || Boolean(catalogs.error)}
           type="submit"
         >
           {isLoading ? 'Registrando…' : 'Registrar medicamento'}

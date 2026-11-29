@@ -14,7 +14,7 @@ namespace PsyLink.API.Controllers;
 public sealed class SpecialtiesController(ISender mediator) : ControllerBase
 {
     [HttpPost]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Create a specialty")]
     [EndpointDescription("Creates a specialty with a unique name.")]
     [ProducesResponseType<SpecialtyResponseDto>(StatusCodes.Status201Created)]
@@ -33,7 +33,7 @@ public sealed class SpecialtiesController(ISender mediator) : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist + "," + Roles.Patient)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist + "," + Roles.Patient + "," + Roles.User)]
     [EndpointSummary("List specialties")]
     [EndpointDescription("Returns the complete specialty catalog.")]
     [ProducesResponseType<IReadOnlyList<SpecialtyResponseDto>>(StatusCodes.Status200OK)]
@@ -47,7 +47,7 @@ public sealed class SpecialtiesController(ISender mediator) : ControllerBase
     }
 
     [HttpPut("{specialtyId:guid}")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Update a specialty")]
     [EndpointDescription("Changes a specialty name while preventing duplicate names.")]
     [ProducesResponseType<SpecialtyResponseDto>(StatusCodes.Status200OK)]

@@ -120,12 +120,89 @@ public sealed class AssignUserToTenantHandlerTests
             CancellationToken.None));
     }
 
+    [Fact]
+    public async Task AdminCanAssignPsychologistAndUpdateItsProfileTenant()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var sourceTenantId = Guid.NewGuid();
+        var targetTenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var psychologistId = Guid.NewGuid();
+        var specialtyId = Guid.NewGuid();
+
+        await using (var seedContext = CreateContext(databaseName, null, RoleNames.SuperAdmin))
+        {
+            var sourceTenant = new Tenant
+            {
+                TenantId = sourceTenantId,
+                Name = "Source tenant",
+                Active = true
+            };
+            var targetTenant = new Tenant
+            {
+                TenantId = targetTenantId,
+                Name = "Target tenant",
+                Active = true
+            };
+            var role = new Role { RoleId = roleId, Name = RoleNames.Psychologist };
+            var user = new User
+            {
+                UserId = userId,
+                TenantId = sourceTenantId,
+                RoleId = roleId,
+                Role = role,
+                Email = $"{userId:N}@example.com",
+                FirstName = "Clinical",
+                LastName = "Professional",
+                PasswordHash = "hash"
+            };
+
+            seedContext.Tenants.AddRange(sourceTenant, targetTenant);
+            seedContext.Roles.Add(role);
+            seedContext.Specialties.Add(new Specialty
+            {
+                SpecialtyId = specialtyId,
+                SpecialtyName = "General"
+            });
+            seedContext.Users.Add(user);
+            seedContext.Psychologists.Add(new Psychologist
+            {
+                PsychologistId = psychologistId,
+                UserId = userId,
+                TenantId = sourceTenantId,
+                SpecialtyId = specialtyId,
+                LicenseNumber = "123456"
+            });
+            await seedContext.SaveChangesAsync();
+        }
+
+        await using (var context = CreateContext(databaseName, targetTenantId, RoleNames.Admin))
+        {
+            var handler = CreateHandler(
+                context,
+                new TestCurrentUser(Guid.NewGuid(), RoleNames.Admin, targetTenantId));
+
+            var result = await handler.Handle(
+                new AssignUserToTenantCommand(userId, targetTenantId),
+                CancellationToken.None);
+
+            Assert.Equal(targetTenantId, result.TenantId);
+        }
+
+        await using var verifyContext = CreateContext(databaseName, null, RoleNames.SuperAdmin);
+        var assignedPsychologist = await verifyContext.Psychologists
+            .SingleAsync(psychologist => psychologist.PsychologistId == psychologistId);
+        Assert.Equal(targetTenantId, assignedPsychologist.TenantId);
+    }
+
     private static AssignUserToTenantHandler CreateHandler(
         ApplicationDbContext context,
         ICurrentUserService currentUser) =>
         new(
             new UserRepository(context),
             new PatientRepository(context),
+            new PsychologistRepository(context),
             new TenantRepository(context),
             currentUser);
 

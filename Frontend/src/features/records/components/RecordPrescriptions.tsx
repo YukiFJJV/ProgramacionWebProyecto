@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import {
   createPrescription,
   deletePrescription,
@@ -25,6 +26,7 @@ export function RecordPrescriptions({
   onChanged,
   record,
 }: RecordPrescriptionsProps) {
+  const { role } = useAuth();
   const [medicationId, setMedicationId] = useState('');
   const [dosage, setDosage] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -69,6 +71,7 @@ export function RecordPrescriptions({
               key={prescription.prescriptionId}
               onChanged={onChanged}
               prescription={prescription}
+              showIds={role === 'SUPER_ADMIN'}
             />
           ))}
         </ul>
@@ -135,11 +138,13 @@ export function RecordPrescriptions({
 interface PrescriptionItemProps {
   onChanged: () => void;
   prescription: PrescriptionResponseDto;
+  showIds: boolean;
 }
 
 function PrescriptionItem({
   onChanged,
   prescription,
+  showIds,
 }: PrescriptionItemProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [medicationId, setMedicationId] = useState(
@@ -231,12 +236,16 @@ function PrescriptionItem({
                 .join(', ')}
             </p>
           )}
-          <p className="mt-3 break-all text-xs text-outline">
-            ID de medicamento: {prescription.medication.medicationId}
-          </p>
-          <p className="mt-1 break-all text-xs text-outline">
-            ID de prescripción: {prescription.prescriptionId}
-          </p>
+          {showIds && (
+            <>
+              <p className="mt-3 break-all text-xs text-outline">
+                ID de medicamento: {prescription.medication.medicationId}
+              </p>
+              <p className="mt-1 break-all text-xs text-outline">
+                ID de prescripción: {prescription.prescriptionId}
+              </p>
+            </>
+          )}
         </div>
         <div className="flex shrink-0 gap-2">
           <button

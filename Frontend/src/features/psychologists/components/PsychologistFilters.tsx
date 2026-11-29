@@ -3,13 +3,15 @@ import type {
   PsychologistQueryDto,
   PsychologistSortBy,
 } from '../types/psychologists';
+import { useSpecialties } from '../../specialties/hooks/useSpecialties';
+import { PsychologistFeedback } from './PsychologistFeedback';
 import { PsychologistField } from './PsychologistField';
 
 interface PsychologistFiltersProps {
+  initialQuery?: Partial<PsychologistQueryDto>;
   onApply: (query: PsychologistQueryDto) => void;
 }
 
-const guidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const sortOptions: PsychologistSortBy[] = [
   'firstName',
   'lastName',
@@ -17,13 +19,19 @@ const sortOptions: PsychologistSortBy[] = [
   'specialtyName',
 ];
 
-export function PsychologistFilters({ onApply }: PsychologistFiltersProps) {
+export function PsychologistFilters({
+  initialQuery,
+  onApply,
+}: PsychologistFiltersProps) {
   const [search, setSearch] = useState('');
-  const [specialtyId, setSpecialtyId] = useState('');
+  const [specialtyId, setSpecialtyId] = useState(
+    initialQuery?.specialtyId ?? '',
+  );
   const [availableOn, setAvailableOn] = useState('');
   const [pageSize, setPageSize] = useState('20');
   const [sortBy, setSortBy] = useState<PsychologistSortBy>('firstName');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const specialties = useSpecialties();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,9 +59,7 @@ export function PsychologistFilters({ onApply }: PsychologistFiltersProps) {
           Buscar psicólogos
         </h2>
         <p className="mb-6 mt-2 text-sm leading-6 text-on-surface-variant">
-          Filtra por nombre, especialidad o fecha de disponibilidad. El ID de
-          especialidad se ingresa manualmente; este controlador no ofrece el
-          catálogo.
+          Filtra por nombre, especialidad o fecha de disponibilidad.
         </p>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
@@ -68,17 +74,22 @@ export function PsychologistFilters({ onApply }: PsychologistFiltersProps) {
         </PsychologistField>
         <PsychologistField
           htmlFor="psychologist-specialty-filter"
-          label="ID de especialidad"
+          label="Especialidad"
         >
-          <input
-            autoComplete="off"
-            className="w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm text-on-surface placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
+          <select
+            className="w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
             id="psychologist-specialty-filter"
+            disabled={specialties.isLoading || !specialties.data}
             onChange={(event) => setSpecialtyId(event.target.value)}
-            pattern={guidPattern}
-            title="Ingresa un UUID válido o deja el campo vacío."
             value={specialtyId}
-          />
+          >
+            <option value="">Todas las especialidades</option>
+            {specialties.data?.map((specialty) => (
+              <option key={specialty.specialtyId} value={specialty.specialtyId}>
+                {specialty.specialtyName}
+              </option>
+            ))}
+          </select>
         </PsychologistField>
         <PsychologistField
           htmlFor="psychologist-available-on"
@@ -145,6 +156,11 @@ export function PsychologistFilters({ onApply }: PsychologistFiltersProps) {
           </select>
         </PsychologistField>
       </div>
+      {specialties.error && (
+        <div className="mt-4">
+          <PsychologistFeedback>{specialties.error}</PsychologistFeedback>
+        </div>
+      )}
       <button
         className="mt-6 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
         type="submit"

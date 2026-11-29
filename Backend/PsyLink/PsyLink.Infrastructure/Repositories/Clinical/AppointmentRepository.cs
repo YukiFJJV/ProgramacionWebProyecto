@@ -33,14 +33,14 @@ public sealed class AppointmentRepository : IAppointmentRepository
 
     public Task<Appointment?> GetByIdForTenantAsync(
         Guid appointmentId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default)
     {
         // Se mantiene tracked porque algunos handlers modifican su estado.
         return DisplayQuery()
             .FirstOrDefaultAsync(
-                a => a.AppointmentId == appointmentId
-                     && a.TenantId == tenantId,
+                a => a.AppointmentId == appointmentId &&
+                     (tenantId == null || a.TenantId == tenantId),
                 cancellationToken);
     }
 
@@ -100,7 +100,7 @@ public sealed class AppointmentRepository : IAppointmentRepository
     public async Task<(
         IReadOnlyList<Appointment> Items,
         int TotalCount)> GetByTenantWithPatientSearchAsync(
-            Guid tenantId,
+            Guid? tenantId,
             string? patientSearch,
             Guid? patientId,
             Guid? psychologistId,
@@ -112,9 +112,12 @@ public sealed class AppointmentRepository : IAppointmentRepository
             CancellationToken cancellationToken = default)
     {
         var query = DisplayQuery()
-            .Where(a =>
-                a.TenantId == tenantId &&
-                a.Status != AppointmentStatus.Cancelled);
+            .Where(a => a.Status != AppointmentStatus.Cancelled);
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(a => a.TenantId == tenantId.Value);
+        }
 
         if (patientId.HasValue)
         {

@@ -12,7 +12,7 @@ public interface IAppointmentRepository
     /// </summary>
     Task<Appointment?> GetByIdForTenantAsync(
         Guid appointmentId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default);
 
     /// <summary>Checks conflicts with non-cancelled appointments for the psychologist.</summary>
@@ -35,7 +35,7 @@ public interface IAppointmentRepository
     /// with patient and psychologist display relationships loaded.
     /// </summary>
     Task<(IReadOnlyList<Appointment> Items, int TotalCount)> GetByTenantWithPatientSearchAsync(
-        Guid tenantId,
+        Guid? tenantId,
         string? patientSearch,
         Guid? patientId,
         Guid? psychologistId,

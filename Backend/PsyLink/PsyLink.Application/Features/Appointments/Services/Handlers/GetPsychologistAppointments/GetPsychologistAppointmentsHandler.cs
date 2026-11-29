@@ -2,6 +2,7 @@ using MediatR;
 using PsyLink.Application.Features.Appointments.DTOs;
 using PsyLink.Application.Features.Appointments.Services.Queries;
 using PsyLink.Application.Features.Shared.DTOs;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -18,40 +19,46 @@ public sealed class GetPsychologistAppointmentsHandler(
         GetPsychologistAppointmentsQuery request,
         CancellationToken cancellationToken)
     {
-        if (currentUser.TenantId is not Guid tenantId)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("Se requiere una cuenta autenticada con acceso a un tenant.");
-        }
-
         var filter = request.Filter;
         var patientId = filter.PatientId;
         var psychologistId = filter.PsychologistId;
+        Guid? tenantScope;
 
-        if (currentUser.RoleName == RoleNames.Psychologist)
+        if (currentUser.RoleName is RoleNames.Admin or RoleNames.SuperAdmin)
         {
+            tenantScope = AdminTenantScope.Resolve(currentUser);
+        }
+        else if (currentUser.RoleName == RoleNames.Psychologist &&
+                 currentUser.TenantId is Guid psychologistTenantId &&
+                 psychologistTenantId != Guid.Empty)
+        {
+            tenantScope = psychologistTenantId;
             var psychologist = await psychologistRepository.GetByUserIdForTenantAsync(
                     currentUser.UserId,
-                    tenantId,
+                    psychologistTenantId,
                     cancellationToken)
                 ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException("No se encontró el perfil de psicólogo autenticado.");
             psychologistId = psychologist.PsychologistId;
         }
-        else if (currentUser.RoleName == RoleNames.Patient)
+        else if (currentUser.RoleName == RoleNames.Patient &&
+                 currentUser.TenantId is Guid patientTenantId &&
+                 patientTenantId != Guid.Empty)
         {
+            tenantScope = patientTenantId;
             var patient = await patientRepository.GetByUserIdAsync(
                     currentUser.UserId,
-                    tenantId,
+                    patientTenantId,
                     cancellationToken)
                 ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException("No se encontró el perfil de paciente autenticado.");
             patientId = patient.PatientId;
         }
-        else if (currentUser.RoleName != RoleNames.Admin)
+        else
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere un administrador, paciente o psicólogo.");
         }
 
         var result = await appointmentRepository.GetByTenantWithPatientSearchAsync(
-            tenantId,
+            tenantScope,
             filter.Search,
             patientId,
             psychologistId,

@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { RecordDetailResponseDto } from '../types/records';
 import { RecordAppointmentsList } from './RecordAppointmentsList';
 import { RecordDiagnoses } from './RecordDiagnoses';
@@ -10,6 +11,7 @@ interface RecordDetailsProps {
 }
 
 export function RecordDetails({ onChanged, record }: RecordDetailsProps) {
+  const { role } = useAuth();
   const patientName = `${record.patient.user.firstName} ${record.patient.user.lastName}`.trim();
 
   return (
@@ -32,12 +34,16 @@ export function RecordDetails({ onChanged, record }: RecordDetailsProps) {
                 {record.patient.description}
               </p>
             )}
-            <p className="mt-4 break-all text-xs text-outline">
-              ID del expediente: {record.recordId}
-            </p>
-            <p className="mt-1 break-all text-xs text-outline">
-              ID del paciente: {record.patient.patientId}
-            </p>
+            {role === 'SUPER_ADMIN' && (
+              <>
+                <p className="mt-4 break-all text-xs text-outline">
+                  ID del expediente: {record.recordId}
+                </p>
+                <p className="mt-1 break-all text-xs text-outline">
+                  ID del paciente: {record.patient.patientId}
+                </p>
+              </>
+            )}
           </div>
           <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold text-on-primary-fixed">
             <span

@@ -8,7 +8,7 @@ public interface IWorkScheduleRepository
 
     Task<WorkSchedule?> GetByIdForTenantAsync(
         Guid scheduleId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<WorkSchedule>> GetByPsychologistAsync(

@@ -9,7 +9,7 @@ public interface IPsychologistRepository
     /// <summary>Loads the profile with its user, role, phone, and specialty relationships.</summary>
     Task<Psychologist?> GetByIdForTenantAsync(
         Guid psychologistId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default);
 
     Task<Psychologist?> GetByUserIdForTenantAsync(
@@ -17,12 +17,16 @@ public interface IPsychologistRepository
         Guid tenantId,
         CancellationToken cancellationToken = default);
 
+    Task<Psychologist?> GetByUserIdForTenantAssignmentAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
     Task<bool> ExistsByLicenseNumberAsync(string licenseNumber, CancellationToken cancellationToken = default);
 
     Task AddWithUserAsync(Psychologist psychologist, CancellationToken cancellationToken = default);
 
     Task<(IReadOnlyList<Psychologist> Psychologists, int TotalCount)> SearchByTenantAsync(
-        Guid tenantId,
+        Guid? tenantId,
         string? search,
         Guid? specialtyId,
         DateOnly? availableOn,

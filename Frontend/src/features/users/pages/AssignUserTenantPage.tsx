@@ -23,8 +23,8 @@ export function AssignUserTenantPage() {
             Afiliar usuario a empresa
           </h1>
           <p className="mb-7 mt-3 text-sm leading-6 text-on-surface-variant">
-            Solo se pueden afiliar cuentas con rol USER o PATIENT. El administrador de empresa
-            únicamente puede seleccionar su propio tenant.
+            Afilia usuarios, pacientes o psicólogos a una empresa activa. El administrador de
+            empresa solo puede asignarlos a su propia empresa.
           </p>
           <AssignUserTenantForm
             error={error}

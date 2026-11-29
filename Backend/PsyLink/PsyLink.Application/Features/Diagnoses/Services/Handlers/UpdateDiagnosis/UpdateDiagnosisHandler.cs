@@ -1,6 +1,7 @@
 using MediatR;
 using PsyLink.Application.Features.Diagnoses.DTOs;
 using PsyLink.Application.Features.Diagnoses.Services.Commands;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Features.Diagnoses.Services.Handlers.CreateDiagnosis;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
@@ -16,10 +17,7 @@ public sealed class UpdateDiagnosisHandler(
         UpdateDiagnosisCommand request,
         CancellationToken cancellationToken)
     {
-        if (currentUser.RoleName != RoleNames.Admin)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere el rol ADMIN.");
-        }
+        _ = AdminTenantScope.Resolve(currentUser);
 
         var diagnosis = await diagnosisRepository.GetByIdAsync(
                 request.DiagnosisId,

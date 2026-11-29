@@ -161,6 +161,7 @@ export function AppointmentsPage() {
         {appointments.data && (
           <AppointmentsList
             onPageChange={(nextPage) => setPage(nextPage)}
+            onAppointmentUpdated={appointments.reload}
             onReschedule={toggleReschedule}
             page={appointments.data}
             selectedAppointmentId={selectedAppointmentId}

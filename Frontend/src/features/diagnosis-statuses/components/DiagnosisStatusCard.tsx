@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { DiagnosisStatusResponseDto } from '../types/diagnosisStatuses';
 
 interface DiagnosisStatusCardProps {
@@ -5,6 +6,8 @@ interface DiagnosisStatusCardProps {
 }
 
 export function DiagnosisStatusCard({ status }: DiagnosisStatusCardProps) {
+  const { role } = useAuth();
+
   return (
     <article className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
       <div className="flex items-start gap-4">
@@ -18,9 +21,11 @@ export function DiagnosisStatusCard({ status }: DiagnosisStatusCardProps) {
           <h2 className="font-editorial text-xl tracking-tight text-on-surface">
             {status.name}
           </h2>
-          <p className="mt-2 break-all font-mono text-xs text-on-surface-variant">
-            ID: {status.statusId}
-          </p>
+          {role === 'SUPER_ADMIN' && (
+            <p className="mt-2 break-all font-mono text-xs text-on-surface-variant">
+              ID: {status.statusId}
+            </p>
+          )}
         </div>
       </div>
     </article>

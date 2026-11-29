@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { TenantResponseDto } from '../types/tenants';
 
 interface TenantsTableProps {
@@ -6,6 +7,8 @@ interface TenantsTableProps {
 }
 
 export function TenantsTable({ tenants }: TenantsTableProps) {
+  const { role } = useAuth();
+
   if (tenants.length === 0) {
     return (
       <div className="rounded-xl bg-surface-container-lowest p-8 text-center text-sm text-on-surface-variant">
@@ -32,9 +35,11 @@ export function TenantsTable({ tenants }: TenantsTableProps) {
             <tr key={tenant.tenantId} className="text-on-surface">
               <td className="px-5 py-4">
                 <span className="font-semibold">{tenant.name}</span>
-                <span className="mt-1 block max-w-48 truncate text-xs text-outline">
-                  {tenant.tenantId}
-                </span>
+                {role === 'SUPER_ADMIN' && (
+                  <span className="mt-1 block max-w-48 truncate text-xs text-outline">
+                    {tenant.tenantId}
+                  </span>
+                )}
               </td>
               <td className="px-5 py-4">{tenant.email ?? '—'}</td>
               <td className="px-5 py-4">{tenant.rtn ?? '—'}</td>

@@ -1,5 +1,6 @@
 using MediatR;
 using PsyLink.Application.Features.Medications.Services.Queries;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Features.Prescriptions.DTOs;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
@@ -15,10 +16,7 @@ public sealed class GetActiveIngredientsHandler(
         GetActiveIngredientsQuery request,
         CancellationToken cancellationToken)
     {
-        if (currentUser.RoleName != RoleNames.Admin)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere el rol ADMIN.");
-        }
+        _ = AdminTenantScope.Resolve(currentUser);
 
         var ingredients = await ingredientRepository.GetAllAsync(cancellationToken);
         return ingredients.Select(ingredient => new IngredientResponseDto

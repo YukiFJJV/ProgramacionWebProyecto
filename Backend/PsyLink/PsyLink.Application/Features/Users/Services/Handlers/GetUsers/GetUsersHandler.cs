@@ -3,8 +3,8 @@ using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Features.Users.Services.Handlers.CreateUser;
 using PsyLink.Application.Features.Users.Services.Queries;
 using PsyLink.Application.Features.Shared.DTOs;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
-using PsyLink.Domain.Identity;
 
 namespace PsyLink.Application.Features.Users.Services.Handlers.GetUsers;
 
@@ -17,7 +17,7 @@ public sealed class GetUsersHandler(
         GetUsersQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = EnsureCompanyAdmin(currentUser);
+        var tenantId = AdminTenantScope.Resolve(currentUser);
         var (users, totalCount) = await userRepository.SearchByTenantAsync(
             tenantId,
             request.Search,
@@ -42,14 +42,4 @@ public sealed class GetUsersHandler(
             request.Page < totalPages);
     }
 
-    internal static Guid EnsureCompanyAdmin(ICurrentUserService currentUser)
-    {
-        if (currentUser.RoleName != RoleNames.Admin || currentUser.TenantId is null)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
-                "La operación requiere un administrador de empresa autenticado.");
-        }
-
-        return currentUser.TenantId.Value;
-    }
 }

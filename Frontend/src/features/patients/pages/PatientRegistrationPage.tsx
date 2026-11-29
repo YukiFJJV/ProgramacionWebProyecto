@@ -1,14 +1,25 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PatientRegistrationForm } from '../components';
 import { usePatientMutation } from '../hooks/usePatientMutation';
 import { registerPatient } from '../api/patientsApi';
+import type { PatientCreateRequestDto } from '../types/patients';
 
 export function PatientRegistrationPage() {
+  const navigate = useNavigate();
   const {
     execute: createPatient,
     error,
     isLoading,
   } = usePatientMutation(registerPatient);
+
+  async function handleSubmit(request: PatientCreateRequestDto) {
+    const patient = await createPatient(request);
+    if (patient) {
+      navigate('/session', { replace: true });
+    }
+
+    return patient;
+  }
 
   return (
     <main className="min-h-screen bg-background px-5 py-10 text-on-background sm:px-8">
@@ -36,7 +47,7 @@ export function PatientRegistrationPage() {
         <PatientRegistrationForm
           error={error}
           isLoading={isLoading}
-          onSubmit={createPatient}
+          onSubmit={handleSubmit}
         />
       </div>
     </main>

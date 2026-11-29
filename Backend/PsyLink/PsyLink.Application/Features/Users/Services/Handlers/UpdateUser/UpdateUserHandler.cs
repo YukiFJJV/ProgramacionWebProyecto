@@ -2,7 +2,7 @@ using FluentValidation;
 using MediatR;
 using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Features.Users.Services.Commands;
-using PsyLink.Application.Features.Users.Services.Handlers.GetUsers;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Identity;
@@ -12,6 +12,9 @@ namespace PsyLink.Application.Features.Users.Services.Handlers.UpdateUser;
 public sealed class UpdateUserHandler(
     IUserRepository userRepository,
     IPatientRepository patientRepository,
+    IPsychologistRepository psychologistRepository,
+    ISpecialtyRepository specialtyRepository,
+    ITenantRepository tenantRepository,
     ICurrentUserService currentUser)
     : IRequestHandler<UpdateUserCommand, UserResponseDto>
 {
@@ -19,12 +22,15 @@ public sealed class UpdateUserHandler(
         UpdateUserCommand request,
         CancellationToken cancellationToken)
     {
-        var tenantId = GetUsersHandler.EnsureCompanyAdmin(currentUser);
+        var tenantId = AdminTenantScope.Resolve(currentUser);
         var user = await userRepository.GetByIdForTenantForUpdateAsync(
             request.UserId,
             tenantId,
             cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el usuario {request.UserId}.");
+        var userTenantId = user.TenantId
+            ?? throw new PsyLink.Application.Common.Exceptions.ConflictException(
+                "El usuario debe estar afiliado a una empresa antes de actualizarse.");
 
         var role = user.Role;
         if (request.RoleIdSpecified && request.RoleId.HasValue)
@@ -32,10 +38,11 @@ public sealed class UpdateUserHandler(
             role = await userRepository.GetRoleByIdAsync(
                 request.RoleId.Value,
                 cancellationToken);
-            if (role is null || role.Name == RoleNames.SuperAdmin)
+            if (role is null ||
+                role.Name is not (RoleNames.User or RoleNames.Patient or RoleNames.Psychologist))
             {
                 throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
-                    "Debe asignarse un rol válido distinto de SUPER_ADMIN.");
+                    "Solo se pueden asignar los roles USER, PATIENT o PSYCHOLOGIST desde este formulario.");
             }
         }
 
@@ -48,6 +55,26 @@ public sealed class UpdateUserHandler(
                 "La fecha de nacimiento solo puede enviarse al asignar el rol PATIENT.");
         }
 
+        if (role.Name != RoleNames.Psychologist &&
+            (request.SpecialtyId.HasValue ||
+             !string.IsNullOrWhiteSpace(request.LicenseNumber)))
+        {
+            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
+                "La especialidad y la licencia solo se envían al asignar el rol PSYCHOLOGIST.");
+        }
+
+        if (request.RoleIdSpecified &&
+            request.RoleId.HasValue &&
+            role.Name == RoleNames.Psychologist)
+        {
+            await AssignPsychologistProfileAsync(
+                user,
+                userTenantId,
+                request.SpecialtyId,
+                request.LicenseNumber,
+                cancellationToken);
+        }
+
         Patient? patientToCreate = null;
         if (request.RoleIdSpecified &&
             request.RoleId.HasValue &&
@@ -55,7 +82,7 @@ public sealed class UpdateUserHandler(
         {
             var patient = await patientRepository.GetByUserIdAsync(
                 user.UserId,
-                tenantId,
+                userTenantId,
                 cancellationToken);
             if (patient is null)
             {
@@ -72,7 +99,7 @@ public sealed class UpdateUserHandler(
                 {
                     PatientId = Guid.NewGuid(),
                     UserId = user.UserId,
-                    TenantId = tenantId,
+                    TenantId = userTenantId,
                     BirthDate = birthDate
                 };
             }
@@ -129,7 +156,7 @@ public sealed class UpdateUserHandler(
         return new UserResponseDto
         {
             UserId = user.UserId,
-            TenantId = user.TenantId!.Value,
+            TenantId = userTenantId,
             Email = user.Email,
             FirstName = user.FirstName,
             LastName = user.LastName,
@@ -146,5 +173,84 @@ public sealed class UpdateUserHandler(
                 Name = role.Name
             }
         };
+    }
+
+    private async Task AssignPsychologistProfileAsync(
+        User user,
+        Guid tenantId,
+        Guid? specialtyId,
+        string? licenseNumber,
+        CancellationToken cancellationToken)
+    {
+        if (specialtyId is not Guid selectedSpecialtyId ||
+            selectedSpecialtyId == Guid.Empty)
+        {
+            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
+                "Debes seleccionar una especialidad para el perfil profesional.");
+        }
+
+        var normalizedLicenseNumber = licenseNumber?.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedLicenseNumber) ||
+            normalizedLicenseNumber.Length != 6)
+        {
+            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
+                "El número de licencia debe contener exactamente 6 caracteres.");
+        }
+
+        var specialty = await specialtyRepository.GetByIdAsync(
+                selectedSpecialtyId,
+                cancellationToken)
+            ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException(
+                $"No se encontró la especialidad {selectedSpecialtyId}.");
+
+        var psychologist =
+            await psychologistRepository.GetByUserIdForTenantAssignmentAsync(
+                user.UserId,
+                cancellationToken);
+
+        if ((psychologist is null ||
+             psychologist.LicenseNumber != normalizedLicenseNumber) &&
+            await psychologistRepository.ExistsByLicenseNumberAsync(
+                normalizedLicenseNumber,
+                cancellationToken))
+        {
+            throw new PsyLink.Application.Common.Exceptions.ConflictException(
+                "El número de licencia ya está registrado.");
+        }
+
+        var tenant = await tenantRepository.GetByIdAsync(tenantId, cancellationToken)
+            ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException(
+                $"No se encontró la empresa {tenantId}.");
+        if (!tenant.Active)
+        {
+            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
+                "No se puede crear un perfil profesional en una empresa inactiva.");
+        }
+
+        if (psychologist is not null)
+        {
+            psychologist.TenantId = tenantId;
+            psychologist.Tenant = tenant;
+            psychologist.SpecialtyId = specialty.SpecialtyId;
+            psychologist.LicenseNumber = normalizedLicenseNumber;
+            return;
+        }
+
+        await psychologistRepository.AddWithUserAsync(
+            new Psychologist
+            {
+                PsychologistId = Guid.NewGuid(),
+                UserId = user.UserId,
+                TenantId = tenantId,
+                SpecialtyId = specialty.SpecialtyId,
+                AdminId = currentUser.RoleName == RoleNames.Admin
+                    ? currentUser.UserId
+                    : null,
+                LicenseNumber = normalizedLicenseNumber,
+                User = user,
+                Tenant = tenant,
+                Specialty = specialty
+            },
+            cancellationToken);
     }
 }

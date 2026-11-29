@@ -18,7 +18,8 @@ export interface PsychologistCreateRequestDto {
   user: UserCreateRequestDto;
   specialtyId: string;
   licenseNumber: string;
-  adminId: string;
+  adminId?: string | null;
+  tenantId?: string | null;
 }
 
 export interface UserCreateRequestDto {

@@ -19,8 +19,8 @@ namespace PsyLink.API.Controllers;
 public sealed class PsychologistsController(ISender mediator) : ControllerBase
 {
     [HttpPost]
-    [Authorize(Roles = Roles.Admin)]
-    [EndpointSummary("Register a psychologist in the authenticated tenant")]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
+    [EndpointSummary("Register a psychologist in an authorized tenant")]
     [EndpointDescription("Creates a PSYCHOLOGIST account and professional profile with a validated specialty and license.")]
     [ProducesResponseType<PsychologistDetailResponseDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -42,9 +42,9 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Patient + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Patient + "," + Roles.Psychologist + "," + Roles.User)]
     [EndpointSummary("List psychologists in the authenticated tenant")]
-    [EndpointDescription("Returns a paged psychologist list with search, specialty, availability, and sorting filters.")]
+    [EndpointDescription("Returns a paged psychologist list with search, specialty, availability, and sorting filters; Super-Admin can access all tenants.")]
     [ProducesResponseType<PageResponseDto<PsychologistSummaryResponseDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -85,7 +85,7 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{psychologistId:guid}")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Patient + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Patient + "," + Roles.Psychologist + "," + Roles.User)]
     [EndpointSummary("Get a psychologist profile")]
     [EndpointDescription("Returns the professional profile, specialty, and weekly schedules for an accessible tenant psychologist.")]
     [ProducesResponseType<PsychologistDetailResponseDto>(StatusCodes.Status200OK)]
@@ -103,7 +103,7 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("{psychologistId:guid}/schedules")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist)]
     [EndpointSummary("Add a psychologist's weekly schedule block")]
     [EndpointDescription("Adds a non-overlapping schedule block; psychologists can only manage their own schedule.")]
     [ProducesResponseType<ScheduleResponseDto>(StatusCodes.Status201Created)]
@@ -131,7 +131,7 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{psychologistId:guid}/schedules")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Patient + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Patient + "," + Roles.Psychologist + "," + Roles.User)]
     [EndpointSummary("List a psychologist's weekly schedule")]
     [EndpointDescription("Returns tenant-scoped schedule blocks; psychologists can only view their own schedule.")]
     [ProducesResponseType<IReadOnlyList<ScheduleResponseDto>>(StatusCodes.Status200OK)]
@@ -149,7 +149,7 @@ public sealed class PsychologistsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{psychologistId:guid}/availability")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Patient + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Patient + "," + Roles.Psychologist)]
     [EndpointSummary("Get psychologist availability")]
     [EndpointDescription("Calculates available appointment slots from published work schedules and existing appointments.")]
     [ProducesResponseType<IReadOnlyList<AvailabilityResponseDto>>(StatusCodes.Status200OK)]

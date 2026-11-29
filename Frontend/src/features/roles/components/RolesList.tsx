@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { RoleResponseDto } from '../types/roles';
 
 interface RolesListProps {
@@ -5,6 +6,8 @@ interface RolesListProps {
 }
 
 export function RolesList({ roles }: RolesListProps) {
+  const { role: currentRole } = useAuth();
+
   if (roles.length === 0) {
     return (
       <div className="rounded-xl bg-surface-container-lowest p-8 text-center text-sm text-on-surface-variant">
@@ -26,7 +29,9 @@ export function RolesList({ roles }: RolesListProps) {
               Asignable
             </span>
           </div>
-          <p className="mt-3 break-all text-xs text-outline">{role.roleId}</p>
+          {currentRole === 'SUPER_ADMIN' && (
+            <p className="mt-3 break-all text-xs text-outline">{role.roleId}</p>
+          )}
         </li>
       ))}
     </ul>

@@ -4,6 +4,7 @@ import type {
   MedicationQueryDto,
   MedicationResponseDto,
   PageResponseDto,
+  IngredientResponseDto,
 } from '../types/medications';
 
 export function getMedications(
@@ -35,4 +36,10 @@ export function createMedication(
     method: 'POST',
     body: JSON.stringify(request),
   });
+}
+
+export function getActiveIngredients(
+  signal?: AbortSignal,
+): Promise<IngredientResponseDto[]> {
+  return apiRequest('/active-ingredients', { signal });
 }

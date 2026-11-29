@@ -2,6 +2,7 @@ using PsyLink.API;
 using PsyLink.API.Middlewares;
 using PsyLink.Application;
 using PsyLink.Infrastructure;
+using PsyLink.API.Hubs;
 using Scalar.AspNetCore;
 using DotNetEnv;
 
@@ -47,5 +48,6 @@ if (app.Environment.IsDevelopment())
 
 
 app.MapControllers();
+app.MapHub<VideoCallHub>("/hubs/video-call");
 
 app.Run();

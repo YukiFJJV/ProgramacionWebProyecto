@@ -45,6 +45,7 @@ public sealed class CreateSpecialtyHandler(
     private void EnsureAuthorized()
     {
         if (currentUser.RoleName != RoleNames.Admin &&
+            currentUser.RoleName != RoleNames.SuperAdmin &&
             currentUser.RoleName != RoleNames.Psychologist)
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException(

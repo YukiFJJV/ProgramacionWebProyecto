@@ -357,13 +357,23 @@ public sealed class TenantRegistrationLinkTests
 
         public Task<User?> GetByIdForTenantAsync(
             Guid userId,
-            Guid tenantId,
+            Guid? tenantId,
             CancellationToken cancellationToken = default)
             => Task.FromResult<User?>(null);
 
         public Task<User?> GetByIdForTenantForUpdateAsync(
             Guid userId,
-            Guid tenantId,
+            Guid? tenantId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<User?>(null);
+
+        public Task<User?> GetByIdForSelfServiceAsync(
+            Guid userId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<User?>(null);
+
+        public Task<User?> GetByIdForSelfServiceForUpdateAsync(
+            Guid userId,
             CancellationToken cancellationToken = default)
             => Task.FromResult<User?>(null);
 
@@ -373,7 +383,7 @@ public sealed class TenantRegistrationLinkTests
             => Task.FromResult<IReadOnlyList<User>>([]);
 
         public Task<(IReadOnlyList<User> Items, int TotalCount)> SearchByTenantAsync(
-            Guid tenantId,
+            Guid? tenantId,
             string? search,
             Guid? roleId,
             int page,
@@ -396,6 +406,12 @@ public sealed class TenantRegistrationLinkTests
             => Task.FromResult(false);
 
         public Task<bool> ExistsByEmailAsync(
+            string email,
+            Guid excludingUserId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        public Task<bool> ExistsByEmailForSelfServiceAsync(
             string email,
             Guid excludingUserId,
             CancellationToken cancellationToken = default)

@@ -34,10 +34,6 @@ export function getPatients(
   if (query.search?.trim()) {
     searchParams.set('search', query.search.trim());
   }
-  if (query.psychologistId?.trim()) {
-    searchParams.set('psychologistId', query.psychologistId.trim());
-  }
-
   return apiRequest(`/patients?${searchParams.toString()}`, { signal });
 }
 

@@ -115,11 +115,90 @@ public sealed class UpdateUserPatientProvisioningTests
         Assert.Single(await context.Patients.ToListAsync());
     }
 
+    [Fact]
+    public async Task AssigningPsychologistRole_CreatesProfileWithSpecialtyAndLicense()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var psychologistRoleId = Guid.NewGuid();
+        var specialtyId = Guid.NewGuid();
+        var databaseName = Guid.NewGuid().ToString();
+
+        await SeedUserAsync(
+            databaseName,
+            tenantId,
+            userId,
+            Guid.NewGuid(),
+            psychologistRoleId);
+        await using (var seedContext = CreateContext(databaseName, tenantId))
+        {
+            seedContext.Tenants.Add(new Tenant
+            {
+                TenantId = tenantId,
+                Name = "Company",
+                Active = true
+            });
+            seedContext.Specialties.Add(new Specialty
+            {
+                SpecialtyId = specialtyId,
+                SpecialtyName = "General"
+            });
+            await seedContext.SaveChangesAsync();
+        }
+
+        await using var context = CreateContext(databaseName, tenantId);
+        var handler = CreateHandler(context, tenantId);
+        var result = await handler.Handle(
+            CreateCommand(
+                userId,
+                psychologistRoleId,
+                null,
+                specialtyId,
+                "ABC123"),
+            CancellationToken.None);
+        await context.SaveChangesAsync();
+
+        var psychologist = await context.Psychologists.SingleAsync();
+        Assert.Equal(RoleNames.Psychologist, result.Role.Name);
+        Assert.Equal(userId, psychologist.UserId);
+        Assert.Equal(tenantId, psychologist.TenantId);
+        Assert.Equal(specialtyId, psychologist.SpecialtyId);
+        Assert.Equal("ABC123", psychologist.LicenseNumber);
+    }
+
+    [Fact]
+    public async Task AssigningPsychologistRoleWithoutProfileDataIsRejected()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var psychologistRoleId = Guid.NewGuid();
+        var databaseName = Guid.NewGuid().ToString();
+
+        await SeedUserAsync(
+            databaseName,
+            tenantId,
+            userId,
+            Guid.NewGuid(),
+            psychologistRoleId);
+
+        await using var context = CreateContext(databaseName, tenantId);
+        var handler = CreateHandler(context, tenantId);
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => handler.Handle(
+            CreateCommand(userId, psychologistRoleId, null),
+            CancellationToken.None));
+
+        Assert.Empty(await context.Psychologists.ToListAsync());
+        var user = await context.Users.SingleAsync();
+        Assert.NotEqual(psychologistRoleId, user.RoleId);
+    }
+
     private static async Task SeedUserAsync(
         string databaseName,
         Guid tenantId,
         Guid userId,
-        Guid patientRoleId)
+        Guid patientRoleId,
+        Guid? psychologistRoleId = null)
     {
         await using var context = CreateContext(databaseName, tenantId);
         var existingRole = new Role
@@ -133,6 +212,14 @@ public sealed class UpdateUserPatientProvisioningTests
             Name = RoleNames.Patient
         };
         context.Roles.AddRange(existingRole, patientRole);
+        if (psychologistRoleId.HasValue)
+        {
+            context.Roles.Add(new Role
+            {
+                RoleId = psychologistRoleId.Value,
+                Name = RoleNames.Psychologist
+            });
+        }
         context.Users.Add(new User
         {
             UserId = userId,
@@ -154,6 +241,9 @@ public sealed class UpdateUserPatientProvisioningTests
         new(
             new UserRepository(context),
             new PatientRepository(context),
+            new PsychologistRepository(context),
+            new SpecialtyRepository(context),
+            new TenantRepository(context),
             new TestCurrentUser(tenantId));
 
     private static ApplicationDbContext CreateContext(string databaseName, Guid tenantId)
@@ -167,7 +257,9 @@ public sealed class UpdateUserPatientProvisioningTests
     private static UpdateUserCommand CreateCommand(
         Guid userId,
         Guid patientRoleId,
-        DateOnly? birthDate) =>
+        DateOnly? birthDate,
+        Guid? specialtyId = null,
+        string? licenseNumber = null) =>
         new(
             userId,
             null, false,
@@ -176,7 +268,9 @@ public sealed class UpdateUserPatientProvisioningTests
             null, false,
             patientRoleId, true,
             birthDate, birthDate.HasValue,
-            null, false);
+            null, false,
+            specialtyId,
+            licenseNumber);
 
     private sealed class TestCurrentUser(Guid tenantId) : ICurrentUserService
     {

@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { TicketResponseDto, TicketStatus } from '../types/tickets';
 
 interface TicketSummaryProps {
@@ -28,6 +29,8 @@ function formatDate(value: string | null): string {
 }
 
 export function TicketSummary({ ticket }: TicketSummaryProps) {
+  const { role } = useAuth();
+
   return (
     <section className="rounded-2xl bg-surface-container-lowest p-6 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -45,22 +48,26 @@ export function TicketSummary({ ticket }: TicketSummaryProps) {
       </div>
 
       <dl className="mt-6 grid gap-4 rounded-xl bg-surface-container-low p-5 sm:grid-cols-2">
-        <div>
-          <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID del ticket</dt>
-          <dd className="mt-1 break-all text-sm text-on-surface">{ticket.ticket_id}</dd>
-        </div>
-        <div>
-          <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID del solicitante</dt>
-          <dd className="mt-1 break-all text-sm text-on-surface">{ticket.user_id}</dd>
-        </div>
-        <div>
-          <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID del tenant</dt>
-          <dd className="mt-1 break-all text-sm text-on-surface">{ticket.tenant_id ?? 'No asociado'}</dd>
-        </div>
-        <div>
-          <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID del administrador</dt>
-          <dd className="mt-1 break-all text-sm text-on-surface">{ticket.admin_id ?? 'Sin asignar'}</dd>
-        </div>
+        {role === 'SUPER_ADMIN' && (
+          <>
+            <div>
+              <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID del ticket</dt>
+              <dd className="mt-1 break-all text-sm text-on-surface">{ticket.ticket_id}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID del solicitante</dt>
+              <dd className="mt-1 break-all text-sm text-on-surface">{ticket.user_id}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID de empresa</dt>
+              <dd className="mt-1 break-all text-sm text-on-surface">{ticket.tenant_id ?? 'No asociado'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID del administrador</dt>
+              <dd className="mt-1 break-all text-sm text-on-surface">{ticket.admin_id ?? 'Sin asignar'}</dd>
+            </div>
+          </>
+        )}
         <div>
           <dt className="text-xs font-semibold uppercase text-on-surface-variant">Creado</dt>
           <dd className="mt-1 text-sm text-on-surface">{formatDate(ticket.created_at)}</dd>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   createAppointment,
   getCurrentPsychologistContext,
@@ -24,6 +24,7 @@ interface BookingContext {
 
 export function AppointmentBookingPage() {
   const { role } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const psychologistId = searchParams.get('psychologistId') ?? '';
   const patientId = searchParams.get('patientId') ?? '';
@@ -34,9 +35,6 @@ export function AppointmentBookingPage() {
   const [contextError, setContextError] = useState<string | null>(null);
   const [isLoadingContext, setIsLoadingContext] = useState(true);
   const [selection, setSelection] = useState<AppointmentSlotSelection | null>(
-    null,
-  );
-  const [createdAppointmentId, setCreatedAppointmentId] = useState<string | null>(
     null,
   );
   const {
@@ -51,7 +49,6 @@ export function AppointmentBookingPage() {
     setContext(null);
     setContextError(null);
     setSelection(null);
-    setCreatedAppointmentId(null);
     clearBookingError();
 
     if (
@@ -109,7 +106,7 @@ export function AppointmentBookingPage() {
   ]);
 
   async function handleBooking() {
-    if (!selection || !context || createdAppointmentId) {
+    if (!selection || !context) {
       return;
     }
 
@@ -123,7 +120,7 @@ export function AppointmentBookingPage() {
     });
 
     if (result) {
-      setCreatedAppointmentId(result.appointmentId);
+      navigate('/appointments', { replace: true });
     }
   }
 
@@ -208,15 +205,10 @@ export function AppointmentBookingPage() {
                   psychologistId={context.psychologist.psychologistId}
                 />
                 {bookingError && <AppointmentFeedback>{bookingError}</AppointmentFeedback>}
-                {createdAppointmentId && (
-                  <AppointmentFeedback tone="success">
-                    La cita quedó programada. Referencia: {createdAppointmentId}
-                  </AppointmentFeedback>
-                )}
                 <div className="flex flex-wrap gap-3">
                   <button
                     className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={!selection || isBooking || Boolean(createdAppointmentId)}
+                    disabled={!selection || isBooking}
                     onClick={handleBooking}
                     type="button"
                   >

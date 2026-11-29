@@ -1,6 +1,7 @@
 using MediatR;
 using PsyLink.Application.Features.Appointments.DTOs;
 using PsyLink.Application.Features.Appointments.Services.Queries;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -17,19 +18,28 @@ public sealed class GetAppointmentDetailHandler(
         GetAppointmentDetailQuery request,
         CancellationToken cancellationToken)
     {
-        if (currentUser.TenantId is not Guid tenantId ||
-            (currentUser.RoleName != RoleNames.Admin &&
-             currentUser.RoleName != RoleNames.Psychologist &&
-             currentUser.RoleName != RoleNames.Patient))
+        Guid? tenantScope;
+        if (currentUser.RoleName is RoleNames.Admin or RoleNames.SuperAdmin)
+        {
+            tenantScope = AdminTenantScope.Resolve(currentUser);
+        }
+        else if (currentUser.RoleName is RoleNames.Psychologist or RoleNames.Patient &&
+                 currentUser.TenantId is Guid userTenantId &&
+                 userTenantId != Guid.Empty)
+        {
+            tenantScope = userTenantId;
+        }
+        else
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere un administrador, paciente o psicólogo.");
         }
 
         var appointment = await appointmentRepository.GetByIdForTenantAsync(
                 request.AppointmentId,
-                tenantId,
+                tenantScope,
                 cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró la cita {request.AppointmentId}.");
+        var tenantId = appointment.TenantId;
 
         if (currentUser.RoleName == RoleNames.Psychologist)
         {

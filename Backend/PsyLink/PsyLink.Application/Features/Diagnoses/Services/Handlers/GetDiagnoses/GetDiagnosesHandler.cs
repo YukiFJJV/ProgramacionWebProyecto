@@ -44,6 +44,7 @@ public sealed class GetDiagnosesHandler(
     internal static void EnsureCatalogReader(ICurrentUserService currentUser)
     {
         if (currentUser.RoleName != RoleNames.Admin &&
+            currentUser.RoleName != RoleNames.SuperAdmin &&
             currentUser.RoleName != RoleNames.Psychologist)
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException(

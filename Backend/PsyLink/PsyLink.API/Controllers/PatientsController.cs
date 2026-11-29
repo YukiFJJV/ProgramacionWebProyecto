@@ -43,9 +43,9 @@ public sealed class PatientsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist)]
     [EndpointSummary("List patients accessible to the current user")]
-    [EndpointDescription("Administrators see tenant patients; psychologists see only patients linked to their appointments.")]
+    [EndpointDescription("Administrators see their tenant's patients, Super-Admin sees patients across tenants, and psychologists see only patients linked to their appointments.")]
     [ProducesResponseType<PageResponseDto<PatientResponseDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -68,7 +68,7 @@ public sealed class PatientsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{patientId:guid}")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist)]
     [EndpointSummary("Get a patient profile by ID")]
     [EndpointDescription("Returns a tenant patient profile; psychologists can access only patients linked to their appointments.")]
     [ProducesResponseType<PatientResponseDto>(StatusCodes.Status200OK)]

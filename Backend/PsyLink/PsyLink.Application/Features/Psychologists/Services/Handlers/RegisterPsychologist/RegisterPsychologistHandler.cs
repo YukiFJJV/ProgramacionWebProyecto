@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Features.Psychologists.DTOs;
 using PsyLink.Application.Features.Psychologists.Services.Commands;
 using PsyLink.Application.Features.Specialties.DTOs;
@@ -23,9 +24,38 @@ public sealed class RegisterPsychologistHandler(
         RegisterPsychologistCommand request,
         CancellationToken cancellationToken)
     {
-        EnsureCompanyAdmin();
-
         var userRequest = request.Psychologist.User;
+        Guid tenantId;
+        Guid? adminId;
+        if (currentUser.RoleName == RoleNames.Admin)
+        {
+            tenantId = AdminTenantScope.Resolve(currentUser)
+                ?? throw new PsyLink.Application.Common.Exceptions.ConflictException(
+                    "El administrador autenticado no tiene una empresa asignada.");
+            if (request.Psychologist.TenantId.HasValue &&
+                request.Psychologist.TenantId.Value != tenantId)
+            {
+                throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                    "El administrador solo puede registrar psicólogos en su empresa.");
+            }
+
+            adminId = currentUser.UserId;
+        }
+        else if (currentUser.RoleName == RoleNames.SuperAdmin)
+        {
+            _ = AdminTenantScope.Resolve(currentUser);
+            tenantId = request.Psychologist.TenantId
+                ?? throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
+                    "Debes seleccionar la empresa para el nuevo psicólogo.");
+            adminId = null;
+        }
+        else
+        {
+            _ = AdminTenantScope.Resolve(currentUser);
+            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                "La operación requiere un administrador o Super-Admin.");
+        }
+
         if (await userRepository.ExistsByEmailAsync(userRequest.Email, cancellationToken))
         {
             throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("Ya existe una cuenta con ese correo electrónico.");
@@ -38,8 +68,6 @@ public sealed class RegisterPsychologistHandler(
             throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("El número de licencia ya está registrado.");
         }
 
-        var tenantId = currentUser.TenantId
-            ?? throw new PsyLink.Application.Common.Exceptions.ConflictException("El usuario autenticado no tiene una empresa asignada.");
         var tenant = await tenantRepository.GetByIdAsync(tenantId, cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró la empresa {tenantId}.");
         if (!tenant.Active)
@@ -85,7 +113,7 @@ public sealed class RegisterPsychologistHandler(
             UserId = user.UserId,
             TenantId = tenant.TenantId,
             SpecialtyId = specialty.SpecialtyId,
-            AdminId = request.Psychologist.AdminId,
+            AdminId = adminId,
             LicenseNumber = request.Psychologist.LicenseNumber,
             User = user,
             Tenant = tenant,
@@ -107,11 +135,4 @@ public sealed class RegisterPsychologistHandler(
         };
     }
 
-    private void EnsureCompanyAdmin()
-    {
-        if (currentUser.RoleName != RoleNames.Admin || currentUser.TenantId is null)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere un administrador de empresa autenticado.");
-        }
-    }
 }

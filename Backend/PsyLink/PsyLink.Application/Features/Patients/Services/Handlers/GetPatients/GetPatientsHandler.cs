@@ -2,6 +2,7 @@ using MediatR;
 using PsyLink.Application.Features.Patients.DTOs;
 using PsyLink.Application.Features.Diagnoses.Services.Queries;
 using PsyLink.Application.Features.Shared.DTOs;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Features.Users.Services.Handlers.CreateUser;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
@@ -17,11 +18,11 @@ public sealed class GetPatientsHandler(
         GetPatientsQuery request,
         CancellationToken cancellationToken)
     {
-        Guid tenantId;
+        Guid? tenantId;
         Guid? psychologistUserId = null;
-        if (currentUser.RoleName == RoleNames.Admin && currentUser.TenantId is Guid adminTenantId)
+        if (currentUser.RoleName is RoleNames.Admin or RoleNames.SuperAdmin)
         {
-            tenantId = adminTenantId;
+            tenantId = AdminTenantScope.Resolve(currentUser);
         }
         else
         {
@@ -50,17 +51,6 @@ public sealed class GetPatientsHandler(
             totalPages,
             request.Page > 1,
             request.Page < totalPages);
-    }
-
-    internal static Guid EnsureCompanyAdmin(ICurrentUserService currentUser)
-    {
-        if (currentUser.RoleName != RoleNames.Admin || currentUser.TenantId is null)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
-                "La operación requiere un administrador de empresa autenticado.");
-        }
-
-        return currentUser.TenantId.Value;
     }
 
     internal static PatientResponseDto ToResponse(PsyLink.Domain.Clinical.Patient patient) =>

@@ -10,6 +10,7 @@ import {
   MedicationsList,
 } from '../components';
 import { useMedicationMutation } from '../hooks/useMedicationMutation';
+import { useMedicationCatalogs } from '../hooks/useMedicationCatalogs';
 import { useMedications } from '../hooks/useMedications';
 import type {
   MedicationCreateRequestDto,
@@ -23,6 +24,9 @@ const initialQuery: MedicationQueryDto = {
 
 export function MedicationsPage() {
   const { role } = useAuth();
+  const catalogs = useMedicationCatalogs(
+    role === 'ADMIN' || role === 'SUPER_ADMIN',
+  );
   const [query, setQuery] = useState(initialQuery);
   const { data, error, isLoading, reload } = useMedications(query);
   const {
@@ -66,14 +70,15 @@ export function MedicationsPage() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-on-surface-variant">
             Consulta y filtra el catálogo. La creación está disponible
-            únicamente para administradores.
+            únicamente para administradores y Super-Admin.
           </p>
         </header>
 
-        <MedicationFilters onApply={setQuery} />
+        <MedicationFilters catalogs={catalogs} onApply={setQuery} />
 
-        {role === 'ADMIN' && (
+        {(role === 'ADMIN' || role === 'SUPER_ADMIN') && (
           <MedicationCreateForm
+            catalogs={catalogs}
             error={createError}
             isLoading={isCreating}
             onSubmit={handleCreate}

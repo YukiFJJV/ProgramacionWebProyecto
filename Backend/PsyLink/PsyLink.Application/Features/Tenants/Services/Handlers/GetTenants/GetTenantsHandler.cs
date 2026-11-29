@@ -1,10 +1,10 @@
 using MediatR;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Features.Tenants.DTOs;
 using PsyLink.Application.Features.Tenants.Services.Queries;
 using PsyLink.Application.Features.Shared.DTOs;
 using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Interfaces;
-using PsyLink.Domain.Identity;
 
 namespace PsyLink.Application.Features.Tenants.Services.Handlers.GetTenants;
 
@@ -15,12 +15,7 @@ public sealed class GetTenantsHandler(
 {
     public async Task<PageResponseDto<TenantResponseDto>> Handle(GetTenantsQuery request, CancellationToken cancellationToken)
     {
-        if (currentUser.RoleName != RoleNames.Admin &&
-            currentUser.RoleName != RoleNames.SuperAdmin)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
-                "La operación requiere el rol ADMIN o SUPER_ADMIN.");
-        }
+        var tenantScope = AdminTenantScope.Resolve(currentUser);
 
         const int fetchPageSize = 100;
         var allTenants = new List<TenantResponseDto>();
@@ -29,7 +24,7 @@ public sealed class GetTenantsHandler(
         do
         {
             var (tenants, count) = await tenantRepository.SearchAsync(
-                null,
+                tenantScope,
                 null,
                 null,
                 fetchPage,

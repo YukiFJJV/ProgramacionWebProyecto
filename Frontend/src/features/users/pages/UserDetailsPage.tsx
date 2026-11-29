@@ -5,10 +5,12 @@ import { useMutation } from '../hooks/useMutation';
 import { useUser } from '../hooks/useUser';
 import { updateUser } from '../api/usersApi';
 import type { UserUpdateRequestDto } from '../types/users';
+import { useAuth } from '../../../shared/auth/AuthContext';
 
 const guidPattern = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export function UserDetailsPage() {
+  const { role } = useAuth();
   const { userId } = useParams<{ userId: string }>();
   const validUserId = userId && guidPattern.test(userId) ? userId : '';
   const { data: user, error, isLoading } = useUser(validUserId);
@@ -62,13 +64,23 @@ export function UserDetailsPage() {
               <p className="mt-2 text-sm text-on-surface-variant">
                 Rol: <span className="font-semibold text-on-surface">{user.role.name}</span>
               </p>
-              <p className="mt-1 break-all text-xs text-outline">
-                ID de rol: {user.role.roleId}
-              </p>
-              <p className="mt-1 break-all text-xs text-outline">
-                Tenant: {user.tenantId}
-              </p>
+              {role === 'SUPER_ADMIN' && (
+                <>
+                  <p className="mt-1 break-all text-xs text-outline">
+                    ID de rol: {user.role.roleId}
+                  </p>
+                  <p className="mt-1 break-all text-xs text-outline">
+                    ID de empresa: {user.tenantId}
+                  </p>
+                </>
+              )}
             </div>
+            <Link
+              className="mb-7 inline-flex rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to={`/users/assign-tenant?userId=${encodeURIComponent(user.userId)}`}
+            >
+              Asignar a una empresa
+            </Link>
             <UserUpdateForm
               error={updateError}
               isLoading={isSaving}

@@ -14,7 +14,6 @@ export interface PatientUpdateRequestDto {
 
 export interface PatientQueryDto {
   search?: string;
-  psychologistId?: string;
   page: number;
   pageSize: number;
   sortBy: PatientSortBy;

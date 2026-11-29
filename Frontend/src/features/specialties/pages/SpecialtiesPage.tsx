@@ -17,7 +17,7 @@ import { useAuth } from '../../../shared/auth/AuthContext';
 
 export function SpecialtiesPage() {
   const { role } = useAuth();
-  const isAdmin = role === 'ADMIN';
+  const isAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN';
   const { data: specialties, error, isLoading, reload } = useSpecialties();
   const {
     execute: create,

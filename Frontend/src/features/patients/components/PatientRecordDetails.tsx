@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { RecordDetailResponseDto } from '../types/patients';
 
 interface PatientRecordDetailsProps {
@@ -7,6 +8,8 @@ interface PatientRecordDetailsProps {
 export function PatientRecordDetails({
   record,
 }: PatientRecordDetailsProps) {
+  const { role } = useAuth();
+
   return (
     <div className="space-y-6">
       <section className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
@@ -46,14 +49,16 @@ export function PatientRecordDetails({
               {record.appointments.length}
             </dd>
           </div>
-          <div className="rounded-lg bg-surface-container-low p-4">
-            <dt className="text-xs uppercase tracking-wide text-outline">
-              ID de expediente
-            </dt>
-            <dd className="mt-2 break-all font-mono text-xs text-on-surface">
-              {record.recordId}
-            </dd>
-          </div>
+          {role === 'SUPER_ADMIN' && (
+            <div className="rounded-lg bg-surface-container-low p-4">
+              <dt className="text-xs uppercase tracking-wide text-outline">
+                ID de expediente
+              </dt>
+              <dd className="mt-2 break-all font-mono text-xs text-on-surface">
+                {record.recordId}
+              </dd>
+            </div>
+          )}
         </dl>
         {record.appointment && (
           <div className="mt-4 rounded-lg bg-surface-container-low p-4">

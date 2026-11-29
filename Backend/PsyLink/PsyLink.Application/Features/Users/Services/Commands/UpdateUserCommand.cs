@@ -18,4 +18,6 @@ public record UpdateUserCommand(
     DateOnly? BirthDate,
     bool BirthDateSpecified,
     bool? Active,
-    bool ActiveSpecified) : ICommand<UserResponseDto>;
+    bool ActiveSpecified,
+    Guid? SpecialtyId,
+    string? LicenseNumber) : ICommand<UserResponseDto>;

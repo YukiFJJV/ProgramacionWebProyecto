@@ -18,7 +18,7 @@ public interface IPatientRepository
     /// <summary>Loads the patient with its user, role, and phone relationships.</summary>
     Task<Patient?> GetByIdForTenantAsync(
         Guid patientId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default);
 
     Task<Patient?> GetByIdForPsychologistAsync(
@@ -38,6 +38,11 @@ public interface IPatientRepository
         Guid tenantId,
         CancellationToken cancellationToken = default);
 
+    Task<Patient?> GetByUserIdForSelfServiceForUpdateAsync(
+        Guid userId,
+        Guid tenantId,
+        CancellationToken cancellationToken = default);
+
     Task<bool> ExistsByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task AddAsync(Patient patient, CancellationToken cancellationToken = default);
@@ -50,7 +55,7 @@ public interface IPatientRepository
     Task UpdateAsync(Patient patient, CancellationToken cancellationToken = default);
 
     Task<(IReadOnlyList<Patient> Patients, int TotalCount)> SearchByTenantAsync(
-        Guid tenantId,
+        Guid? tenantId,
         string? search,
         Guid? psychologistId,
         int page,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   PsychologistFeedback,
   PsychologistFilters,
@@ -17,7 +17,11 @@ const initialQuery: PsychologistQueryDto = {
 };
 
 export function PsychologistsListPage() {
-  const [query, setQuery] = useState(initialQuery);
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState<PsychologistQueryDto>(() => ({
+    ...initialQuery,
+    specialtyId: searchParams.get('specialtyId') ?? undefined,
+  }));
   const { data, error, isLoading, reload } = usePsychologists(query);
 
   function applyFilters(nextQuery: PsychologistQueryDto) {
@@ -57,7 +61,10 @@ export function PsychologistsListPage() {
           </div>
         </header>
 
-        <PsychologistFilters onApply={applyFilters} />
+        <PsychologistFilters
+          initialQuery={query}
+          onApply={applyFilters}
+        />
 
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-4">

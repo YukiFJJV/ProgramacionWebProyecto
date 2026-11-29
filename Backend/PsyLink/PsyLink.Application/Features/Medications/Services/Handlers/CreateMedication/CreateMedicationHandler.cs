@@ -3,6 +3,7 @@ using MediatR;
 using PsyLink.Application.Features.Medications.Services.Commands;
 using PsyLink.Application.Features.Prescriptions.DTOs;
 using PsyLink.Application.Features.Medications.Services;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 using PsyLink.Domain.Pharmacy;
@@ -18,10 +19,7 @@ public sealed class CreateMedicationHandler(
         CreateMedicationCommand request,
         CancellationToken cancellationToken)
     {
-        if (currentUser.RoleName != RoleNames.Admin)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere el rol ADMIN.");
-        }
+        _ = AdminTenantScope.Resolve(currentUser);
 
         var input = request.Medication;
         if (input.LaboratoryId is Guid laboratoryId &&

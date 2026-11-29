@@ -1,10 +1,13 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { AppointmentResponseDto, PageResponseDto } from '../types/appointments';
+import { AppointmentStatusAction } from './AppointmentStatusAction';
 
 interface AppointmentsListProps {
   page: PageResponseDto<AppointmentResponseDto>;
   selectedAppointmentId: string | null;
   onReschedule: (appointmentId: string) => void;
   onPageChange: (page: number) => void;
+  onAppointmentUpdated: () => void;
 }
 
 function formatDate(value: string): string {
@@ -23,7 +26,10 @@ export function AppointmentsList({
   selectedAppointmentId,
   onReschedule,
   onPageChange,
+  onAppointmentUpdated,
 }: AppointmentsListProps) {
+  const { role } = useAuth();
+
   if (page.items.length === 0) {
     return (
       <div className="rounded-xl bg-surface-container-lowest p-8 text-center shadow-sm">
@@ -51,12 +57,22 @@ export function AppointmentsList({
           >
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                  {formatDate(appointment.dateAt)}
-                </p>
-                <h2 className="mt-2 font-editorial text-2xl tracking-tight text-on-surface">
-                  {formatTime(appointment.startsAt)}–{formatTime(appointment.endsAt)}
-                </h2>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                      {formatDate(appointment.dateAt)}
+                    </p>
+                    <h2 className="mt-2 font-editorial text-2xl tracking-tight text-on-surface">
+                      {formatTime(appointment.startsAt)}–{formatTime(appointment.endsAt)}
+                    </h2>
+                  </div>
+                  {(role === 'PATIENT' || role === 'PSYCHOLOGIST') && (
+                    <AppointmentStatusAction
+                      appointment={appointment}
+                      onUpdated={onAppointmentUpdated}
+                    />
+                  )}
+                </div>
                 <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="text-xs uppercase tracking-wide text-outline">
@@ -75,20 +91,24 @@ export function AppointmentsList({
                     </dd>
                   </div>
                 </dl>
-                <p className="mt-4 break-all text-xs text-outline">
-                  Referencia: {appointment.appointmentId}
-                </p>
+                {role === 'SUPER_ADMIN' && (
+                  <p className="mt-4 break-all text-xs text-outline">
+                    Referencia: {appointment.appointmentId}
+                  </p>
+                )}
               </div>
-              <button
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
-                aria-expanded={selectedAppointmentId === appointment.appointmentId}
-                onClick={() => onReschedule(appointment.appointmentId)}
-                type="button"
-              >
-                {selectedAppointmentId === appointment.appointmentId
-                  ? 'Cerrar opciones'
-                  : 'Reagendar'}
-              </button>
+              <div className="flex shrink-0 flex-col gap-3 sm:items-end">
+                <button
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+                  aria-expanded={selectedAppointmentId === appointment.appointmentId}
+                  onClick={() => onReschedule(appointment.appointmentId)}
+                  type="button"
+                >
+                  {selectedAppointmentId === appointment.appointmentId
+                    ? 'Cerrar opciones'
+                    : 'Reagendar'}
+                </button>
+              </div>
             </div>
           </li>
         ))}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type {
   SortDirection,
   TenantQueryDto,
@@ -26,6 +27,7 @@ export function TenantsFilters({
   isLoading,
   onApply,
 }: TenantsFiltersProps) {
+  const { role } = useAuth();
   const [search, setSearch] = useState(initialQuery.search ?? '');
   const [activeFilter, setActiveFilter] = useState(
     initialQuery.active === undefined ? '' : String(initialQuery.active),
@@ -60,7 +62,7 @@ export function TenantsFilters({
         value={search}
         inputProps={{
           maxLength: 200,
-          placeholder: 'Nombre, correo, RTN o UUID',
+          placeholder: 'Nombre, correo o RTN',
           type: 'search',
         }}
       />
@@ -93,7 +95,9 @@ export function TenantsFilters({
           <option value="email">Correo</option>
           <option value="rtn">RTN</option>
           <option value="active">Estado</option>
-          <option value="tenantId">ID del tenant</option>
+          {role === 'SUPER_ADMIN' && (
+            <option value="tenantId">ID del tenant</option>
+          )}
         </select>
       </label>
       <label className="text-sm font-semibold text-on-surface" htmlFor="sortDirection">

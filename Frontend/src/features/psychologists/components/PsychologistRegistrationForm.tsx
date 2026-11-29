@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import { createPsychologist } from '../api/psychologistsApi';
 import { usePsychologistMutation } from '../hooks/usePsychologistMutation';
+import { useSpecialties } from '../../specialties/hooks/useSpecialties';
+import { useActiveTenants } from '../../tenants/hooks/useActiveTenants';
 import type {
   PsychologistCreateRequestDto,
   PsychologistDetailResponseDto,
@@ -10,11 +12,10 @@ import type {
 import { PsychologistFeedback } from './PsychologistFeedback';
 import { PsychologistField } from './PsychologistField';
 
-const guidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const passwordPattern = '(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}';
 
 export function PsychologistRegistrationForm() {
-  const { user } = useAuth();
+  const { role, user } = useAuth();
   const navigate = useNavigate();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -22,7 +23,10 @@ export function PsychologistRegistrationForm() {
   const [password, setPassword] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [specialtyId, setSpecialtyId] = useState('');
+  const [tenantId, setTenantId] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
+  const specialties = useSpecialties();
+  const tenants = useActiveTenants(role === 'SUPER_ADMIN');
   const { execute, error, isLoading } = usePsychologistMutation<
     PsychologistDetailResponseDto,
     [PsychologistCreateRequestDto]
@@ -44,7 +48,9 @@ export function PsychologistRegistrationForm() {
       },
       specialtyId: specialtyId.trim(),
       licenseNumber: licenseNumber.trim(),
-      adminId: user.userId,
+      ...(role === 'SUPER_ADMIN'
+        ? { tenantId }
+        : { adminId: user.userId }),
     });
 
     if (psychologist) {
@@ -63,6 +69,33 @@ export function PsychologistRegistrationForm() {
   return (
     <form className="space-y-6" onSubmit={handleSubmit}>
       <div className="grid gap-5 sm:grid-cols-2">
+        {role === 'SUPER_ADMIN' && (
+          <PsychologistField
+            htmlFor="psychologist-tenant"
+            label="Empresa"
+            hint="Selecciona la empresa a la que pertenecerá el psicólogo."
+          >
+            <select
+              className="w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+              disabled={tenants.isLoading || !tenants.data}
+              id="psychologist-tenant"
+              onChange={(event) => setTenantId(event.target.value)}
+              required
+              value={tenantId}
+            >
+              <option value="" disabled>
+                {tenants.isLoading
+                  ? 'Cargando empresas…'
+                  : 'Selecciona una empresa'}
+              </option>
+              {tenants.data?.map((tenant) => (
+                <option key={tenant.tenantId} value={tenant.tenantId}>
+                  {tenant.name}
+                </option>
+              ))}
+            </select>
+          </PsychologistField>
+        )}
         <PsychologistField htmlFor="psychologist-first-name" label="Nombre">
           <input
             autoComplete="given-name"
@@ -128,20 +161,28 @@ export function PsychologistRegistrationForm() {
           />
         </PsychologistField>
         <PsychologistField
-          htmlFor="psychologist-specialty-id"
-          label="ID de especialidad"
-          hint="Ingresa el UUID de una especialidad existente."
+          htmlFor="psychologist-specialty"
+          label="Especialidad"
+          hint="Selecciona una especialidad registrada en el sistema."
         >
-          <input
-            autoComplete="off"
-            className="w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm text-on-surface placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
-            id="psychologist-specialty-id"
+          <select
+            className="w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
+            id="psychologist-specialty"
             onChange={(event) => setSpecialtyId(event.target.value)}
-            pattern={guidPattern}
             required
-            title="Ingresa un UUID válido."
             value={specialtyId}
-          />
+          >
+            <option value="" disabled>
+              {specialties.isLoading
+                ? 'Cargando especialidades…'
+                : 'Selecciona una especialidad'}
+            </option>
+            {specialties.data?.map((specialty) => (
+              <option key={specialty.specialtyId} value={specialty.specialtyId}>
+                {specialty.specialtyName}
+              </option>
+            ))}
+          </select>
         </PsychologistField>
         <PsychologistField
           htmlFor="psychologist-license-number"
@@ -160,10 +201,33 @@ export function PsychologistRegistrationForm() {
           />
         </PsychologistField>
       </div>
+      {specialties.error && (
+        <PsychologistFeedback>{specialties.error}</PsychologistFeedback>
+      )}
+      {tenants.error && (
+        <PsychologistFeedback>{tenants.error}</PsychologistFeedback>
+      )}
+      {!tenants.isLoading && tenants.data?.length === 0 && role === 'SUPER_ADMIN' && (
+        <PsychologistFeedback>
+          No hay empresas activas para registrar psicólogos.
+        </PsychologistFeedback>
+      )}
+      {!specialties.isLoading && specialties.data?.length === 0 && (
+        <PsychologistFeedback>
+          No hay especialidades registradas para seleccionar.
+        </PsychologistFeedback>
+      )}
       {error && <PsychologistFeedback>{error}</PsychologistFeedback>}
       <button
         className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
-        disabled={isLoading}
+        disabled={
+          isLoading ||
+          tenants.isLoading ||
+          (role === 'SUPER_ADMIN' && (!tenants.data || tenants.data.length === 0)) ||
+          specialties.isLoading ||
+          !specialties.data ||
+          specialties.data.length === 0
+        }
         type="submit"
       >
         {isLoading ? 'Registrando…' : 'Registrar psicólogo'}

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { TenantResponseDto } from '../types/tenants';
 
 interface TenantSummaryProps {
@@ -17,6 +18,8 @@ function formatDate(value: string | undefined): string {
 }
 
 export function TenantSummary({ tenant }: TenantSummaryProps) {
+  const { role } = useAuth();
+
   return (
     <section className="rounded-2xl bg-surface-container-lowest p-6 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -38,10 +41,12 @@ export function TenantSummary({ tenant }: TenantSummaryProps) {
       </div>
 
       <dl className="mt-6 grid gap-4 rounded-xl bg-surface-container-low p-5 sm:grid-cols-2">
-        <div>
-          <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID del tenant</dt>
-          <dd className="mt-1 break-all text-sm text-on-surface">{tenant.tenantId}</dd>
-        </div>
+        {role === 'SUPER_ADMIN' && (
+          <div>
+            <dt className="text-xs font-semibold uppercase text-on-surface-variant">ID de empresa</dt>
+            <dd className="mt-1 break-all text-sm text-on-surface">{tenant.tenantId}</dd>
+          </div>
+        )}
         <div>
           <dt className="text-xs font-semibold uppercase text-on-surface-variant">Correo</dt>
           <dd className="mt-1 break-all text-sm text-on-surface">{tenant.email ?? 'No registrado'}</dd>

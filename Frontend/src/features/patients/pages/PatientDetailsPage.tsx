@@ -86,10 +86,10 @@ export function PatientDetailsPage() {
         {patient && (
           <>
             <PatientProfileSummary patient={patient} />
-            {role === 'ADMIN' && (
+            {(role === 'ADMIN' || role === 'SUPER_ADMIN') && (
               <Link
                 className="inline-flex rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
-                to={`/patients/assign-tenant?patientId=${encodeURIComponent(patient.patientId)}`}
+                to={`/users/assign-tenant?userId=${encodeURIComponent(patient.user.userId)}`}
               >
                 Asignar a una empresa
               </Link>

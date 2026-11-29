@@ -37,9 +37,9 @@ public sealed class AppointmentsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist + "," + Roles.Patient)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist + "," + Roles.Patient)]
     [EndpointSummary("List appointments available to the current user")]
-    [EndpointDescription("Returns tenant appointments filtered by patient, psychologist, date range, and pagination; results are scoped to the caller's role.")]
+    [EndpointDescription("Returns appointments filtered by patient, psychologist, date range, and pagination; Super-Admin can access all tenants.")]
     [ProducesResponseType<PageResponseDto<AppointmentResponseDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -56,7 +56,7 @@ public sealed class AppointmentsController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{appointmentId:guid}")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist + "," + Roles.Patient)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist + "," + Roles.Patient)]
     [EndpointSummary("Get an appointment's details")]
     [EndpointDescription("Returns the appointment and associated patient and psychologist, subject to tenant and caller scope.")]
     [ProducesResponseType<AppointmentDetailResponseDto>(StatusCodes.Status200OK)]
@@ -73,8 +73,27 @@ public sealed class AppointmentsController(ISender mediator) : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("{appointmentId:guid}/confirm")]
+    [Authorize(Roles = Roles.Patient + "," + Roles.Psychologist)]
+    [EndpointSummary("Confirm an appointment")]
+    [EndpointDescription("Confirms a pending appointment when requested by its assigned patient or psychologist.")]
+    [ProducesResponseType<AppointmentResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<AppointmentResponseDto>> Confirm(
+        Guid appointmentId,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new ConfirmAppointmentCommand(appointmentId),
+            cancellationToken);
+        return Ok(result);
+    }
+
     [HttpPut("{appointmentId:guid}")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Patient + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Patient + "," + Roles.Psychologist)]
     [EndpointSummary("Reschedule an appointment")]
     [EndpointDescription("Changes an appointment's date or time after checking tenant scope, work schedules, availability, and the patient's rescheduling limit.")]
     [ProducesResponseType<AppointmentResponseDto>(StatusCodes.Status200OK)]

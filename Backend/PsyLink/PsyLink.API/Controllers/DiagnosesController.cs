@@ -15,7 +15,7 @@ namespace PsyLink.API.Controllers;
 public sealed class DiagnosesController(ISender mediator) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist)]
     [EndpointSummary("List diagnoses in the catalog")]
     [EndpointDescription("Searches active catalog diagnoses by name and returns a paginated result.")]
     [ProducesResponseType<PageResponseDto<DiagnosisResponseDto>>(StatusCodes.Status200OK)]
@@ -31,7 +31,7 @@ public sealed class DiagnosesController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("{diagnosisId:guid}")]
-    [Authorize(Roles = Roles.Admin + "," + Roles.Psychologist)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin + "," + Roles.Psychologist)]
     [EndpointSummary("Get diagnosis details")]
     [EndpointDescription("Returns an active diagnosis catalog entry by its identifier.")]
     [ProducesResponseType<DiagnosisDetailResponseDto>(StatusCodes.Status200OK)]
@@ -49,7 +49,7 @@ public sealed class DiagnosesController(ISender mediator) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Create a diagnosis")]
     [EndpointDescription("Adds a diagnosis to the global catalog.")]
     [ProducesResponseType<DiagnosisDetailResponseDto>(StatusCodes.Status201Created)]
@@ -65,7 +65,7 @@ public sealed class DiagnosesController(ISender mediator) : ControllerBase
     }
 
     [HttpPut("{diagnosisId:guid}")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Update a diagnosis")]
     [EndpointDescription("Updates the name and description of an active catalog diagnosis.")]
     [ProducesResponseType<DiagnosisDetailResponseDto>(StatusCodes.Status200OK)]
@@ -85,7 +85,7 @@ public sealed class DiagnosesController(ISender mediator) : ControllerBase
     }
 
     [HttpDelete("{diagnosisId:guid}")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
     [EndpointSummary("Delete a diagnosis")]
     [EndpointDescription("Deletes an unreferenced diagnosis or marks a referenced diagnosis inactive.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -26,7 +26,7 @@ export function TenantCreatePage() {
           </h1>
           <p className="mb-7 mt-3 text-sm leading-6 text-on-surface-variant">
             {role === 'USER'
-              ? 'Tu empresa quedará pendiente de aprobación. Guarda el ID del tenant para dar seguimiento a la solicitud.'
+              ? 'Tu empresa quedará pendiente de aprobación. Conserva el código de seguimiento que se mostrará al enviar la solicitud.'
               : 'Los registros de administrador se crean activos. Se generará un código de registro para incorporar usuarios.'}
           </p>
           <TenantCreateForm

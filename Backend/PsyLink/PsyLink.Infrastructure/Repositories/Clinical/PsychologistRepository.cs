@@ -26,14 +26,14 @@ public sealed class PsychologistRepository : IPsychologistRepository
 
     public Task<Psychologist?> GetByIdForTenantAsync(
         Guid psychologistId,
-        Guid tenantId,
+        Guid? tenantId,
         CancellationToken cancellationToken = default)
     {
         return ProfileQuery()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 p => p.PsychologistId == psychologistId
-                     && p.TenantId == tenantId,
+                     && (tenantId == null || p.TenantId == tenantId),
                 cancellationToken);
     }
 
@@ -58,6 +58,17 @@ public sealed class PsychologistRepository : IPsychologistRepository
             .FirstOrDefaultAsync(
                 p => p.UserId == userId
                      && p.TenantId == tenantId,
+                cancellationToken);
+    }
+
+    public Task<Psychologist?> GetByUserIdForTenantAssignmentAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Psychologists
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                psychologist => psychologist.UserId == userId,
                 cancellationToken);
     }
 
@@ -89,7 +100,7 @@ public sealed class PsychologistRepository : IPsychologistRepository
     public async Task<(
         IReadOnlyList<Psychologist> Psychologists,
         int TotalCount)> SearchByTenantAsync(
-        Guid tenantId,
+        Guid? tenantId,
         string? search,
         Guid? specialtyId,
         DateOnly? availableOn,
@@ -100,7 +111,12 @@ public sealed class PsychologistRepository : IPsychologistRepository
         CancellationToken cancellationToken = default)
     {
         var query = ProfileQuery()
-            .Where(p => p.TenantId == tenantId);
+            .AsQueryable();
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(p => p.TenantId == tenantId.Value);
+        }
 
         if (specialtyId.HasValue)
         {

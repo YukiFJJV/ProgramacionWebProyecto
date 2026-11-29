@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using PsyLink.Application.Features.Schedules.DTOs;
 using PsyLink.Application.Features.Schedules.Services.Commands;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Features.Schedules.Services;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
@@ -22,15 +23,16 @@ public sealed class CreateWorkScheduleHandler(
         Guid tenantId;
         PsyLink.Domain.Clinical.Psychologist psychologist;
 
-        if (currentUser.RoleName == RoleNames.Admin)
+        if (currentUser.RoleName is RoleNames.Admin or RoleNames.SuperAdmin)
         {
-            tenantId = EnsureTenant();
+            var tenantScope = AdminTenantScope.Resolve(currentUser);
             psychologist = await psychologistRepository.GetByIdForTenantAsync(
                     request.PsychologistId,
-                    tenantId,
+                    tenantScope,
                     cancellationToken)
                 ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException(
                     $"No se encontró el psicólogo {request.PsychologistId}.");
+            tenantId = psychologist.TenantId;
         }
         else if (currentUser.RoleName == RoleNames.Psychologist)
         {
@@ -70,17 +72,6 @@ public sealed class CreateWorkScheduleHandler(
         }
 
         return ToResponse(schedule);
-    }
-
-    private Guid EnsureTenant()
-    {
-        if (currentUser.TenantId is not Guid tenantId || tenantId == Guid.Empty)
-        {
-        throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
-            "El administrador autenticado no tiene un tenant válido.");
-        }
-
-        return tenantId;
     }
 
     internal static ScheduleResponseDto ToResponse(WorkSchedule schedule) =>

@@ -17,6 +17,7 @@ public sealed class GetMedicationsHandler(
         CancellationToken cancellationToken)
     {
         if (currentUser.RoleName != RoleNames.Admin &&
+            currentUser.RoleName != RoleNames.SuperAdmin &&
             currentUser.RoleName != RoleNames.Psychologist)
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException(

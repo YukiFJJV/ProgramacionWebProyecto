@@ -9,7 +9,7 @@ using PsyLink.API.Authorization;
 namespace PsyLink.API.Controllers;
 
 [ApiController]
-[Authorize(Roles = Roles.Admin)]
+[Authorize(Roles = Roles.Admin + "," + Roles.SuperAdmin)]
 [Route("laboratories")]
 public sealed class LaboratoriesController(ISender mediator) : ControllerBase
 {

@@ -1,6 +1,7 @@
 using MediatR;
 using PsyLink.Application.Features.Diagnoses.DTOs;
 using PsyLink.Application.Features.Diagnoses.Services.Commands;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Identity;
@@ -43,9 +44,6 @@ public sealed class CreateDiagnosisHandler(
 
     private void EnsureAdmin()
     {
-        if (currentUser.RoleName != RoleNames.Admin)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere el rol ADMIN.");
-        }
+        _ = AdminTenantScope.Resolve(currentUser);
     }
 }

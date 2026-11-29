@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { MedicationResponseDto } from '../types/medications';
 
 interface MedicationCardProps {
@@ -5,6 +6,8 @@ interface MedicationCardProps {
 }
 
 export function MedicationCard({ medication }: MedicationCardProps) {
+  const { role } = useAuth();
+
   return (
     <article className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
@@ -48,9 +51,11 @@ export function MedicationCard({ medication }: MedicationCardProps) {
           </dd>
         </div>
       </dl>
-      <p className="mt-4 break-all text-xs text-outline">
-        ID de medicamento: {medication.medicationId}
-      </p>
+      {role === 'SUPER_ADMIN' && (
+        <p className="mt-4 break-all text-xs text-outline">
+          ID de medicamento: {medication.medicationId}
+        </p>
+      )}
     </article>
   );
 }

@@ -268,7 +268,7 @@ public sealed class CreateAppointmentJwtAssignmentTests
 
         public Task<Appointment?> GetByIdForTenantAsync(
             Guid appointmentId,
-            Guid tenantId,
+            Guid? tenantId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<Appointment?>(null);
 
@@ -290,7 +290,7 @@ public sealed class CreateAppointmentJwtAssignmentTests
 
         public Task<(IReadOnlyList<Appointment> Items, int TotalCount)>
             GetByTenantWithPatientSearchAsync(
-                Guid tenantId,
+                Guid? tenantId,
                 string? patientSearch,
                 Guid? patientId,
                 Guid? psychologistId,

@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { DiagnosisDetailResponseDto } from '../types/diagnoses';
 
 interface DiagnosisDetailsProps {
@@ -5,6 +6,8 @@ interface DiagnosisDetailsProps {
 }
 
 export function DiagnosisDetails({ diagnosis }: DiagnosisDetailsProps) {
+  const { role } = useAuth();
+
   return (
     <section className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -34,9 +37,11 @@ export function DiagnosisDetails({ diagnosis }: DiagnosisDetailsProps) {
           {diagnosis.description || 'Sin descripción.'}
         </p>
       </div>
-      <p className="mt-4 break-all font-mono text-xs text-outline">
-        ID de diagnóstico: {diagnosis.diagnosisId}
-      </p>
+      {role === 'SUPER_ADMIN' && (
+        <p className="mt-4 break-all font-mono text-xs text-outline">
+          ID de diagnóstico: {diagnosis.diagnosisId}
+        </p>
+      )}
     </section>
   );
 }

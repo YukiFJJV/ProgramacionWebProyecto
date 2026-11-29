@@ -74,7 +74,7 @@ export function DiagnosesPage() {
 
         <DiagnosesFilters onApply={setQuery} />
 
-        {role === 'ADMIN' && (
+        {(role === 'ADMIN' || role === 'SUPER_ADMIN') && (
           <DiagnosisCreateForm
             error={createError}
             isLoading={isCreating}

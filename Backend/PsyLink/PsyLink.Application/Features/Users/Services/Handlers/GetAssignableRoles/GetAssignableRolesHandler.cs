@@ -1,6 +1,7 @@
 using MediatR;
 using PsyLink.Application.Features.Users.DTOs;
 using PsyLink.Application.Features.Users.Services.Queries;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Identity;
 
@@ -15,14 +16,12 @@ public sealed class GetAssignableRolesHandler(
         GetAssignableRolesQuery request,
         CancellationToken cancellationToken)
     {
-        if (currentUser.RoleName != RoleNames.Admin || currentUser.TenantId is null)
-        {
-            throw new PsyLink.Application.Common.Exceptions.ForbiddenException("La operación requiere un administrador de empresa autenticado.");
-        }
+        _ = AdminTenantScope.Resolve(currentUser);
 
         var roles = await userRepository.GetAssignableRolesAsync(cancellationToken);
         return roles
-            .Where(role => role.Name != RoleNames.SuperAdmin)
+            .Where(role => role.Name is
+                RoleNames.User or RoleNames.Patient or RoleNames.Psychologist)
             .Select(role => new RoleResponseDto
             {
                 RoleId = role.RoleId,

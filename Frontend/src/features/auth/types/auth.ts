@@ -7,9 +7,14 @@ export const AUTH_ROLES = [
 ] as const;
 
 export type AuthRole = (typeof AUTH_ROLES)[number];
+export type AdminRole = Extract<AuthRole, 'ADMIN' | 'SUPER_ADMIN'>;
 
 export function isAuthRole(role: string): role is AuthRole {
   return AUTH_ROLES.some((knownRole) => knownRole === role);
+}
+
+export function isAdminRole(role: AuthRole | null): role is AdminRole {
+  return role === 'ADMIN' || role === 'SUPER_ADMIN';
 }
 
 export interface LoginRequest {

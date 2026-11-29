@@ -25,8 +25,8 @@ export function PsychologistRegistrationPage() {
             Registrar psicólogo
           </h1>
           <p className="mt-2 text-sm leading-6 text-on-surface-variant">
-            Se creará una cuenta profesional asociada a la empresa del
-            administrador autenticado.
+            Se creará una cuenta profesional asociada a tu empresa o a la
+            empresa que selecciones.
           </p>
         </header>
         <section className="rounded-2xl bg-surface-container-lowest p-6 shadow-sm sm:p-9">

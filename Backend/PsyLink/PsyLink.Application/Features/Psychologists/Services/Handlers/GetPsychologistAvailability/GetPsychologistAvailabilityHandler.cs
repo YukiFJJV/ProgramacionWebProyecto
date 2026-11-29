@@ -1,6 +1,7 @@
 using MediatR;
 using PsyLink.Application.Features.Psychologists.DTOs;
 using PsyLink.Application.Features.Psychologists.Services.Queries;
+using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Identity;
@@ -18,11 +19,18 @@ public sealed class GetPsychologistAvailabilityHandler(
         GetPsychologistAvailabilityQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId;
-        if (tenantId is null ||
-            (currentUser.RoleName != RoleNames.Admin &&
-             currentUser.RoleName != RoleNames.Patient &&
-             currentUser.RoleName != RoleNames.Psychologist))
+        Guid? tenantScope;
+        if (currentUser.RoleName is RoleNames.Admin or RoleNames.SuperAdmin)
+        {
+            tenantScope = AdminTenantScope.Resolve(currentUser);
+        }
+        else if (currentUser.RoleName is RoleNames.Patient or RoleNames.Psychologist &&
+                 currentUser.TenantId is Guid tenantId &&
+                 tenantId != Guid.Empty)
+        {
+            tenantScope = tenantId;
+        }
+        else
         {
             throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
                 "La consulta de disponibilidad requiere un administrador, paciente o psicólogo autenticado.");
@@ -30,7 +38,7 @@ public sealed class GetPsychologistAvailabilityHandler(
 
         var psychologist = await psychologistRepository.GetByIdForTenantAsync(
                 request.PsychologistId,
-                tenantId.Value,
+                tenantScope,
                 cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el psicólogo {request.PsychologistId}.");
         if (!psychologist.User.Active)
@@ -40,7 +48,7 @@ public sealed class GetPsychologistAvailabilityHandler(
 
         var schedules = await workScheduleRepository.GetByPsychologistAsync(
             psychologist.PsychologistId,
-            tenantId.Value,
+            psychologist.TenantId,
             cancellationToken);
         var appointments = await appointmentRepository.GetByPsychologistAndDateRangeAsync(
             psychologist.PsychologistId,

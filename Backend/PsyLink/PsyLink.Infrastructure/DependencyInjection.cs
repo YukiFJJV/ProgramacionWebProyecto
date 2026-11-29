@@ -10,8 +10,8 @@ using PsyLink.Infrastructure.Repositories.Identity;
 using PsyLink.Infrastructure.Repositories.Clinical;
 using PsyLink.Infrastructure.Repositories.Pharmacy;
 using PsyLink.Infrastructure.Repositories.Tickets;
-using PsyLink.Infrastructure.Security;
 using PsyLink.Infrastructure.Services;
+using PsyLink.Infrastructure.Security;
 using PsyLink.Application.Common.Interfaces;
 
 namespace PsyLink.Infrastructure;
@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<ITicketRepository, TicketRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IAppointmentRepository, AppointmentRepository>();
+        services.AddScoped<IVideoCallSessionRepository, VideoCallSessionRepository>();
 
         // CLINICAL REPOSITORIES
         services.AddScoped<IPatientRepository, PatientRepository>();
@@ -67,6 +68,16 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         // CURRENT USER SERVICE
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+
+        services.AddOptions<WebRtcOptions>()
+            .Bind(configuration.GetSection(WebRtcOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<
+            Microsoft.Extensions.Options.IValidateOptions<WebRtcOptions>,
+            WebRtcOptionsValidator>();
+        services.AddSingleton<IIceServerProvider, CoturnIceServerProvider>();
+        services.AddSingleton<IVideoCallSchedulePolicy, AppointmentVideoCallSchedulePolicy>();
+        services.AddSingleton<IWaitingRoomTracker, InMemoryWaitingRoomTracker>();
         return services;
     }
 }

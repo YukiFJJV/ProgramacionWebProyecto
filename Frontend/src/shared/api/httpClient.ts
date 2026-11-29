@@ -14,9 +14,15 @@ export class ApiError extends Error {
   }
 }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5220')
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5220'
+)
   .replace(/\/+$/, '');
 let accessTokenProvider: () => string | null = () => null;
+
+export function getCurrentAccessToken(): string | null {
+  return accessTokenProvider();
+}
 
 export function registerAccessTokenProvider(provider: () => string | null) {
   accessTokenProvider = provider;
@@ -96,7 +102,7 @@ async function sendApiRequest(
   }
 
   try {
-    return await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
+    return await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   } catch {
     throw new ApiError('No fue posible conectar con PsyLink. Inténtalo de nuevo.');
   }

@@ -1,11 +1,11 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
-import { SessionPage } from '../../features/auth/pages/SessionPage';
 import { UnauthorizedPage } from '../../features/auth/pages/UnauthorizedPage';
 import { AUTH_ROLES } from '../../features/auth/types/auth';
 import { AssignUserTenantPage } from '../../features/users/pages/AssignUserTenantPage';
 import { UserDetailsPage } from '../../features/users/pages/UserDetailsPage';
+import { MyProfilePage } from '../../features/users/pages/MyProfilePage';
 import { UserRegistrationPage } from '../../features/users/pages/UserRegistrationPage';
 import { UsersListPage } from '../../features/users/pages/UsersListPage';
 import { TicketCreatePage } from '../../features/tickets/pages/TicketCreatePage';
@@ -26,7 +26,6 @@ import { PsychologistRegistrationPage } from '../../features/psychologists/pages
 import { PatientsListPage } from '../../features/patients/pages/PatientsListPage';
 import { PatientRegistrationPage } from '../../features/patients/pages/PatientRegistrationPage';
 import { PatientDetailsPage } from '../../features/patients/pages/PatientDetailsPage';
-import { PatientTenantAssignmentPage } from '../../features/patients/pages/PatientTenantAssignmentPage';
 import { PatientRecordPage } from '../../features/patients/pages/PatientRecordPage';
 import { MedicationsPage } from '../../features/medications/pages/MedicationsPage';
 import { LaboratoriesPage } from '../../features/laboratories/pages/LaboratoriesPage';
@@ -39,6 +38,11 @@ const AppointmentsPage = lazy(() =>
     (module) => ({ default: module.AppointmentsPage }),
   ),
 );
+const SessionPage = lazy(() =>
+  import('../../features/auth/pages/SessionPage').then(
+    (module) => ({ default: module.SessionPage }),
+  ),
+);
 const AppointmentBookingPage = lazy(() =>
   import('../../features/appointments/pages/AppointmentBookingPage').then(
     (module) => ({ default: module.AppointmentBookingPage }),
@@ -48,6 +52,11 @@ const DiagnosisDetailsPage = lazy(() =>
   import('../../features/diagnoses/pages/DiagnosisDetailsPage').then(
     (module) => ({ default: module.DiagnosisDetailsPage }),
   ),
+);
+const VideoCallPage = lazy(() =>
+  import('../../features/video-call/pages/VideoCallPage').then((module) => ({
+    default: module.VideoCallPage,
+  })),
 );
 
 export function AppRouter() {
@@ -59,14 +68,30 @@ export function AppRouter() {
         path="/session"
         element={
           <ProtectedRoute allowedRoles={AUTH_ROLES}>
-            <SessionPage />
+            <Suspense
+              fallback={
+                <p aria-live="polite" className="p-8 text-sm text-on-surface-variant">
+                  Preparando tu espacio…
+                </p>
+              }
+            >
+              <SessionPage />
+            </Suspense>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/my-profile"
+        element={
+          <ProtectedRoute allowedRoles={['USER', 'PATIENT']}>
+            <MyProfilePage />
           </ProtectedRoute>
         }
       />
       <Route
         path="/users"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
             <UsersListPage />
           </ProtectedRoute>
         }
@@ -82,7 +107,7 @@ export function AppRouter() {
       <Route
         path="/users/:userId"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
             <UserDetailsPage />
           </ProtectedRoute>
         }
@@ -122,7 +147,7 @@ export function AppRouter() {
       <Route
         path="/tenants/create"
         element={
-          <ProtectedRoute allowedRoles={['USER', 'ADMIN', 'SUPER_ADMIN']}>
+          <ProtectedRoute allowedRoles={['USER', 'SUPER_ADMIN']}>
             <TenantCreatePage />
           </ProtectedRoute>
         }
@@ -146,7 +171,7 @@ export function AppRouter() {
       <Route
         path="/specialties"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST', 'PATIENT']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PSYCHOLOGIST', 'PATIENT', 'USER']}>
             <SpecialtiesPage />
           </ProtectedRoute>
         }
@@ -154,7 +179,7 @@ export function AppRouter() {
       <Route
         path="/schedules"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
             <SchedulesPage />
           </ProtectedRoute>
         }
@@ -162,7 +187,7 @@ export function AppRouter() {
       <Route
         path="/roles"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
             <RolesPage />
           </ProtectedRoute>
         }
@@ -179,7 +204,7 @@ export function AppRouter() {
         path="/appointments"
         element={
           <ProtectedRoute
-            allowedRoles={['ADMIN', 'PSYCHOLOGIST', 'PATIENT']}
+            allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PSYCHOLOGIST', 'PATIENT']}
           >
             <Suspense
               fallback={
@@ -210,9 +235,25 @@ export function AppRouter() {
         }
       />
       <Route
+        path="/appointments/:appointmentId/video-call"
+        element={
+          <ProtectedRoute allowedRoles={['PSYCHOLOGIST', 'PATIENT']}>
+            <Suspense
+              fallback={
+                <p aria-live="polite" className="p-8 text-sm text-on-surface-variant">
+                  Preparando la videollamada…
+                </p>
+              }
+            >
+              <VideoCallPage />
+            </Suspense>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/psychologists"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'PATIENT', 'PSYCHOLOGIST']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PATIENT', 'PSYCHOLOGIST', 'USER']}>
             <PsychologistsListPage />
           </ProtectedRoute>
         }
@@ -220,7 +261,7 @@ export function AppRouter() {
       <Route
         path="/psychologists/register"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
             <PsychologistRegistrationPage />
           </ProtectedRoute>
         }
@@ -236,7 +277,7 @@ export function AppRouter() {
       <Route
         path="/psychologists/:psychologistId"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'PATIENT', 'PSYCHOLOGIST']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PATIENT', 'PSYCHOLOGIST', 'USER']}>
             <PsychologistProfilePage />
           </ProtectedRoute>
         }
@@ -244,7 +285,7 @@ export function AppRouter() {
       <Route
         path="/patients"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PSYCHOLOGIST']}>
             <PatientsListPage />
           </ProtectedRoute>
         }
@@ -254,14 +295,6 @@ export function AppRouter() {
         element={
           <ProtectedRoute allowedRoles={['PATIENT']}>
             <PatientRegistrationPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/patients/assign-tenant"
-        element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
-            <PatientTenantAssignmentPage />
           </ProtectedRoute>
         }
       />
@@ -276,7 +309,7 @@ export function AppRouter() {
       <Route
         path="/patients/:patientId"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PSYCHOLOGIST']}>
             <PatientDetailsPage />
           </ProtectedRoute>
         }
@@ -284,7 +317,7 @@ export function AppRouter() {
       <Route
         path="/medications"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PSYCHOLOGIST']}>
             <MedicationsPage />
           </ProtectedRoute>
         }
@@ -292,7 +325,7 @@ export function AppRouter() {
       <Route
         path="/laboratories"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
             <LaboratoriesPage />
           </ProtectedRoute>
         }
@@ -308,7 +341,7 @@ export function AppRouter() {
       <Route
         path="/diagnoses"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PSYCHOLOGIST']}>
             <DiagnosesPage />
           </ProtectedRoute>
         }
@@ -316,7 +349,7 @@ export function AppRouter() {
       <Route
         path="/diagnoses/:diagnosisId"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PSYCHOLOGIST']}>
             <Suspense
               fallback={
                 <p

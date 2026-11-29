@@ -1,3 +1,4 @@
+import { useAuth } from '../../../shared/auth/AuthContext';
 import type { PatientResponseDto } from '../types/patients';
 
 interface PatientProfileSummaryProps {
@@ -7,6 +8,8 @@ interface PatientProfileSummaryProps {
 export function PatientProfileSummary({
   patient,
 }: PatientProfileSummaryProps) {
+  const { role } = useAuth();
+
   return (
     <section className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
@@ -62,9 +65,11 @@ export function PatientProfileSummary({
           </dd>
         </div>
       </dl>
-      <p className="mt-4 break-all text-xs text-outline">
-        ID de paciente: {patient.patientId}
-      </p>
+      {role === 'SUPER_ADMIN' && (
+        <p className="mt-4 break-all text-xs text-outline">
+          ID de paciente: {patient.patientId}
+        </p>
+      )}
     </section>
   );
 }

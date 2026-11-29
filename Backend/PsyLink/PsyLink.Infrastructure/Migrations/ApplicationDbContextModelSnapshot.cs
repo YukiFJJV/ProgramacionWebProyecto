@@ -462,6 +462,52 @@ namespace PsyLink.Infrastructure.Migrations
                     b.ToTable("specialties", (string)null);
                 });
 
+            modelBuilder.Entity("PsyLink.Domain.Clinical.VideoCallSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<DateTime?>("CallEndedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("call_ended_at_utc");
+
+                    b.Property<DateTime?>("CallStartedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("call_started_at_utc");
+
+                    b.Property<DateTime?>("ClientJoinedWaitingAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("client_joined_waiting_at_utc");
+
+                    b.Property<Guid>("ClientUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_user_id");
+
+                    b.Property<DateTime?>("PsychologistJoinedWaitingAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("psychologist_joined_waiting_at_utc");
+
+                    b.Property<Guid>("PsychologistUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("psychologist_user_id");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique();
+
+                    b.ToTable("video_call_sessions", (string)null);
+                });
+
             modelBuilder.Entity("PsyLink.Domain.Clinical.WorkSchedule", b =>
                 {
                     b.Property<Guid>("ScheduleId")
@@ -1168,6 +1214,15 @@ namespace PsyLink.Infrastructure.Migrations
                     b.Navigation("Diagnosis");
 
                     b.Navigation("Record");
+                });
+
+            modelBuilder.Entity("PsyLink.Domain.Clinical.VideoCallSession", b =>
+                {
+                    b.HasOne("PsyLink.Domain.Clinical.Appointment", null)
+                        .WithOne()
+                        .HasForeignKey("PsyLink.Domain.Clinical.VideoCallSession", "AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PsyLink.Domain.Clinical.WorkSchedule", b =>

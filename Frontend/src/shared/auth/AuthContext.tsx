@@ -24,6 +24,11 @@ interface AuthSession {
   user: UserSession;
 }
 
+interface StoredAuthSession {
+  accessToken: string;
+  user: UserSession;
+}
+
 interface AuthContextValue {
   isAuthenticated: boolean;
   role: AuthRole | null;
@@ -33,12 +38,105 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const storedSessionKey = 'psylink.auth-session';
+
+function isStoredAuthSession(value: unknown): value is StoredAuthSession {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const stored = value as Record<string, unknown>;
+  const user = stored.user;
+  if (typeof stored.accessToken !== 'string' || typeof user !== 'object' || user === null) {
+    return false;
+  }
+
+  const sessionUser = user as Record<string, unknown>;
+  const role = sessionUser.role;
+  if (typeof role !== 'object' || role === null) {
+    return false;
+  }
+
+  const sessionRole = role as Record<string, unknown>;
+  return (
+    typeof sessionUser.userId === 'string' &&
+    (typeof sessionUser.tenantId === 'string' || sessionUser.tenantId === null) &&
+    typeof sessionUser.email === 'string' &&
+    typeof sessionUser.firstName === 'string' &&
+    typeof sessionUser.lastName === 'string' &&
+    typeof sessionRole.roleId === 'string' &&
+    typeof sessionRole.name === 'string'
+  );
+}
+
+function clearStoredSession() {
+  try {
+    window.sessionStorage.removeItem(storedSessionKey);
+  } catch {
+    // Storage can be unavailable in restricted browser contexts.
+  }
+}
+
+function readStoredSession(): { accessToken: string; session: AuthSession } | null {
+  let serialized: string | null;
+  try {
+    serialized = window.sessionStorage.getItem(storedSessionKey);
+  } catch {
+    return null;
+  }
+
+  if (!serialized) {
+    return null;
+  }
+
+  let stored: unknown;
+  try {
+    stored = JSON.parse(serialized);
+  } catch {
+    clearStoredSession();
+    return null;
+  }
+
+  if (!isStoredAuthSession(stored)) {
+    clearStoredSession();
+    return null;
+  }
+
+  const claims = decodeJwt(stored.accessToken);
+  if (
+    !claims ||
+    claims.exp <= Math.floor(Date.now() / 1000) ||
+    !isAuthRole(claims.role) ||
+    claims.sub !== stored.user.userId ||
+    claims.role !== stored.user.role.name ||
+    claims.email !== stored.user.email ||
+    claims.tenant_id !== (stored.user.tenantId ?? undefined)
+  ) {
+    clearStoredSession();
+    return null;
+  }
+
+  return {
+    accessToken: stored.accessToken,
+    session: {
+      expiresAt: claims.exp,
+      role: claims.role,
+      user: stored.user,
+    },
+  };
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(null);
-  const accessTokenRef = useRef<string | null>(null);
+  const [initialSession] = useState(readStoredSession);
+  const [session, setSession] = useState<AuthSession | null>(
+    initialSession?.session ?? null,
+  );
+  const accessTokenRef = useRef<string | null>(
+    initialSession?.accessToken ?? null,
+  );
 
   const signOut = useCallback(() => {
+    clearStoredSession();
     accessTokenRef.current = null;
     setSession(null);
   }, []);
@@ -60,6 +158,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       claims.tenant_id !== (response.tenantId ?? undefined)
     ) {
       throw new Error('La identidad del token no coincide con la respuesta del servidor.');
+    }
+
+    const storedSession: StoredAuthSession = {
+      accessToken: response.accessToken,
+      user: response.user,
+    };
+
+    try {
+      window.sessionStorage.setItem(
+        storedSessionKey,
+        JSON.stringify(storedSession),
+      );
+    } catch {
+      throw new Error(
+        'No se pudo guardar la sesión en este navegador. Revisa la configuración de privacidad e inténtalo de nuevo.',
+      );
     }
 
     accessTokenRef.current = response.accessToken;

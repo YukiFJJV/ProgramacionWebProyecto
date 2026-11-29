@@ -52,6 +52,9 @@ public sealed record UserUpdateRequestDto
         init { _active = value; ActiveSpecified = true; }
     }
 
+    public Guid? SpecialtyId { get; init; }
+    public string? LicenseNumber { get; init; }
+
     public bool EmailSpecified { get; private init; }
     public bool FirstNameSpecified { get; private init; }
     public bool LastNameSpecified { get; private init; }

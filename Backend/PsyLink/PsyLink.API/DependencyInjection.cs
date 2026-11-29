@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using PsyLink.Application.Interfaces;
 using PsyLink.Application.Features.Schedules.DTOs;
 using PsyLink.API.Authorization;
+using PsyLink.API.Hubs;
 using PsyLink.API.Middlewares;
 
 namespace PsyLink.API;
@@ -37,12 +38,23 @@ public static class DependencyInjection
                 options.JsonSerializerOptions.Converters.Add(new TimeOnlyJsonConverter());
             });
 
+        services.AddSignalR();
+        var allowedOrigins = configuration
+            .GetSection("Cors:AllowedOrigins")
+            .Get<string[]>() ?? [];
+        if (allowedOrigins.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Cors:AllowedOrigins debe incluir al menos un origen explícito.");
+        }
+
         services.AddCors(options =>
         {
             options.AddDefaultPolicy(policy =>
-                policy.AllowAnyOrigin()
+                policy.WithOrigins(allowedOrigins)
                     .AllowAnyHeader()
-                    .AllowAnyMethod());
+                    .AllowAnyMethod()
+                    .AllowCredentials());
         });
 
         var jwt = configuration.GetSection("Jwt");
@@ -91,6 +103,21 @@ public static class DependencyInjection
                     ValidAudience = audience,
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.Zero
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(accessToken) &&
+                            context.HttpContext.Request.Path.StartsWithSegments(
+                                "/hubs/video-call"))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    }
                 };
             });
 

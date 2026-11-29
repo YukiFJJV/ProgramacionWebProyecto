@@ -6,6 +6,8 @@ import type {
   UserQueryDto,
   UserResponseDto,
   UserUpdateRequestDto,
+  MyProfileResponseDto,
+  MyProfileUpdateRequestDto,
 } from '../types/users';
 
 export function getUsers(
@@ -61,6 +63,21 @@ export function assignUserToTenant(
 ): Promise<UserResponseDto> {
   return apiRequest(`/users/${encodeURIComponent(userId)}/tenant`, {
     method: 'PATCH',
+    body: JSON.stringify(request),
+  });
+}
+
+export function getMyProfile(
+  signal?: AbortSignal,
+): Promise<MyProfileResponseDto> {
+  return apiRequest('/users/me', { signal });
+}
+
+export function updateMyProfile(
+  request: MyProfileUpdateRequestDto,
+): Promise<MyProfileResponseDto> {
+  return apiRequest('/users/me', {
+    method: 'PUT',
     body: JSON.stringify(request),
   });
 }

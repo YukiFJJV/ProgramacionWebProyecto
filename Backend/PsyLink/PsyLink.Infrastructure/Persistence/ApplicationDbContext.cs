@@ -22,7 +22,9 @@ public class ApplicationDbContext : DbContext, IUnitOfWork
         ICurrentUserService currentUser)
         : base(options)
     {
-        _tenantId = currentUser.TenantId;
+        _tenantId = currentUser.RoleName == RoleNames.SuperAdmin
+            ? null
+            : currentUser.TenantId;
     }
 
     // IDENTITY
@@ -38,6 +40,7 @@ public class ApplicationDbContext : DbContext, IUnitOfWork
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<Psychologist> Psychologists => Set<Psychologist>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<VideoCallSession> VideoCallSessions => Set<VideoCallSession>();
     public DbSet<AppointmentSessionNotes> AppointmentSessionNotes =>
         Set<AppointmentSessionNotes>();
     public DbSet<PatientRecord> PatientRecords => Set<PatientRecord>();

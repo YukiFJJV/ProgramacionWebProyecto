@@ -147,7 +147,7 @@ public sealed class LaboratoryCommandHandlerTests
     {
         public bool IsAuthenticated => true;
         public Guid UserId { get; } = Guid.NewGuid();
-        public Guid? TenantId => null;
+        public Guid? TenantId { get; } = Guid.NewGuid();
         public string? RoleName => RoleNames.Admin;
     }
 }
