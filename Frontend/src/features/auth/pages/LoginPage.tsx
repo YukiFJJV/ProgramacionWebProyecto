@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { LoginBrandPanel, LoginForm } from '../components';
 import { useLogin } from '../hooks/useLogin';
 import type { LoginRequest } from '../types/auth';
@@ -56,6 +56,12 @@ export function LoginPage() {
                 isLoading={isLoading}
                 onSubmit={handleSubmit}
               />
+              <p className="mt-6 text-center text-sm text-on-surface-variant">
+                ¿Aún no tienes cuenta?{' '}
+                <Link className="font-semibold text-primary underline-offset-4 hover:underline" to="/users/register">
+                  Regístrate
+                </Link>
+              </p>
               <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-outline">
                 <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">
                   lock

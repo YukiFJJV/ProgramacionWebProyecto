@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { UserSession } from '../types/auth';
 
 interface SessionSummaryProps {
@@ -31,6 +32,90 @@ export function SessionSummary({ user, onSignOut }: SessionSummaryProps) {
           {user.role.name}
         </span>
       </div>
+      {(user.role.name === 'ADMIN' || user.role.name === 'SUPER_ADMIN') && (
+        <div className="mt-5 grid gap-3">
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
+              to="/users"
+            >
+              Administrar usuarios
+            </Link>
+          )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/specialties"
+            >
+              Administrar especialidades
+            </Link>
+          )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/schedules"
+            >
+              Actualizar horarios
+            </Link>
+          )}
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/users/assign-tenant"
+          >
+            Afiliar usuario a empresa
+          </Link>
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/tickets"
+          >
+            Consultar o revisar ticket
+          </Link>
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/tenants"
+          >
+            Administrar empresas
+          </Link>
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/tenants/create"
+          >
+            Registrar empresa
+          </Link>
+        </div>
+      )}
+      {user.role.name === 'USER' && (
+        <div className="mt-5 grid gap-3">
+          <Link
+            className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
+            to="/tickets/create"
+          >
+            Solicitar aprobación de empresa
+          </Link>
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/tickets"
+          >
+            Consultar ticket
+          </Link>
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/tenants/create"
+          >
+            Registrar una empresa
+          </Link>
+        </div>
+      )}
+      {(user.role.name === 'PSYCHOLOGIST' || user.role.name === 'PATIENT') && (
+        <div className="mt-5 grid gap-3">
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/specialties"
+          >
+            Consultar especialidades
+          </Link>
+        </div>
+      )}
       <button
         className="mt-7 w-full rounded-lg bg-surface-container px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high focus:outline-none focus:ring-2 focus:ring-primary/30"
         onClick={onSignOut}
