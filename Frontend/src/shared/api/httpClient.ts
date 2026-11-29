@@ -32,24 +32,7 @@ export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set('Accept', 'application/json');
-
-  if (init.body !== undefined && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const accessToken = accessTokenProvider();
-  if (accessToken) {
-    headers.set('Authorization', `Bearer ${accessToken}`);
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
-  } catch {
-    throw new ApiError('No fue posible conectar con PsyLink. Inténtalo de nuevo.');
-  }
+  const response = await sendApiRequest(path, init);
 
   let payload: unknown;
   try {
@@ -66,6 +49,57 @@ export async function apiRequest<T>(
   }
 
   return payload as T;
+}
+
+export async function apiRequestNoContent(
+  path: string,
+  init: RequestInit = {},
+): Promise<void> {
+  const response = await sendApiRequest(path, init);
+
+  if (!response.ok) {
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new ApiError(
+        `El servidor devolvió una respuesta no válida (HTTP ${response.status}).`,
+        response.status,
+      );
+    }
+
+    throw new ApiError(getProblemMessage(payload, response.status), response.status);
+  }
+
+  if (response.status !== 204) {
+    throw new ApiError(
+      `El servidor devolvió una respuesta inesperada (HTTP ${response.status}).`,
+      response.status,
+    );
+  }
+}
+
+async function sendApiRequest(
+  path: string,
+  init: RequestInit,
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+
+  if (init.body !== undefined && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const accessToken = accessTokenProvider();
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  try {
+    return await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError('No fue posible conectar con PsyLink. Inténtalo de nuevo.');
+  }
 }
 
 function getProblemMessage(payload: unknown, status: number): string {

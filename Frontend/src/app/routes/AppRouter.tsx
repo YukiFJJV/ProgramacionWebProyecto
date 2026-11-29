@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
 import { SessionPage } from '../../features/auth/pages/SessionPage';
@@ -16,7 +17,28 @@ import { TenantRegistrationLinkPage } from '../../features/tenants/pages/TenantR
 import { TenantsListPage } from '../../features/tenants/pages/TenantsListPage';
 import { SpecialtiesPage } from '../../features/specialties/pages/SpecialtiesPage';
 import { SchedulesPage } from '../../features/schedules/pages/SchedulesPage';
+import { RolesPage } from '../../features/roles/pages/RolesPage';
+import { RecordsPage } from '../../features/records/pages/RecordsPage';
+import { PsychologistsListPage } from '../../features/psychologists/pages/PsychologistsListPage';
+import { PsychologistMePage } from '../../features/psychologists/pages/PsychologistMePage';
+import { PsychologistProfilePage } from '../../features/psychologists/pages/PsychologistProfilePage';
+import { PsychologistRegistrationPage } from '../../features/psychologists/pages/PsychologistRegistrationPage';
+import { PatientsListPage } from '../../features/patients/pages/PatientsListPage';
+import { PatientRegistrationPage } from '../../features/patients/pages/PatientRegistrationPage';
+import { PatientDetailsPage } from '../../features/patients/pages/PatientDetailsPage';
+import { PatientTenantAssignmentPage } from '../../features/patients/pages/PatientTenantAssignmentPage';
+import { PatientRecordPage } from '../../features/patients/pages/PatientRecordPage';
+import { MedicationsPage } from '../../features/medications/pages/MedicationsPage';
+import { LaboratoriesPage } from '../../features/laboratories/pages/LaboratoriesPage';
+import { DiagnosisStatusesPage } from '../../features/diagnosis-statuses/pages/DiagnosisStatusesPage';
+import { DiagnosesPage } from '../../features/diagnoses/pages/DiagnosesPage';
 import { ProtectedRoute } from '../../shared/auth/ProtectedRoute';
+
+const DiagnosisDetailsPage = lazy(() =>
+  import('../../features/diagnoses/pages/DiagnosisDetailsPage').then(
+    (module) => ({ default: module.DiagnosisDetailsPage }),
+  ),
+);
 
 export function AppRouter() {
   return (
@@ -124,6 +146,145 @@ export function AppRouter() {
         element={
           <ProtectedRoute allowedRoles={['ADMIN']}>
             <SchedulesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/roles"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <RolesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/records"
+        element={
+          <ProtectedRoute allowedRoles={['PSYCHOLOGIST']}>
+            <RecordsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/psychologists"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN', 'PATIENT', 'PSYCHOLOGIST']}>
+            <PsychologistsListPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/psychologists/register"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <PsychologistRegistrationPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/psychologists/me"
+        element={
+          <ProtectedRoute allowedRoles={['PSYCHOLOGIST']}>
+            <PsychologistMePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/psychologists/:psychologistId"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN', 'PATIENT', 'PSYCHOLOGIST']}>
+            <PsychologistProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/patients"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+            <PatientsListPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/patients/register"
+        element={
+          <ProtectedRoute allowedRoles={['PATIENT']}>
+            <PatientRegistrationPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/patients/assign-tenant"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
+            <PatientTenantAssignmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/patients/:patientId/record"
+        element={
+          <ProtectedRoute allowedRoles={['PSYCHOLOGIST']}>
+            <PatientRecordPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/patients/:patientId"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+            <PatientDetailsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/medications"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+            <MedicationsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/laboratories"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <LaboratoriesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/diagnosis-statuses"
+        element={
+          <ProtectedRoute allowedRoles={['PSYCHOLOGIST']}>
+            <DiagnosisStatusesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/diagnoses"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+            <DiagnosesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/diagnoses/:diagnosisId"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN', 'PSYCHOLOGIST']}>
+            <Suspense
+              fallback={
+                <p
+                  aria-live="polite"
+                  className="p-8 text-sm text-on-surface-variant"
+                >
+                  Cargando diagnóstico…
+                </p>
+              }
+            >
+              <DiagnosisDetailsPage />
+            </Suspense>
           </ProtectedRoute>
         }
       />

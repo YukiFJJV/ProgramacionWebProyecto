@@ -58,11 +58,73 @@ export function SessionSummary({ user, onSignOut }: SessionSummaryProps) {
               Actualizar horarios
             </Link>
           )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/roles"
+            >
+              Consultar roles asignables
+            </Link>
+          )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/psychologists"
+            >
+              Consultar psicólogos
+            </Link>
+          )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/psychologists/register"
+            >
+              Registrar psicólogo
+            </Link>
+          )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/medications"
+            >
+              Administrar medicamentos
+            </Link>
+          )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/laboratories"
+            >
+              Administrar laboratorios
+            </Link>
+          )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/diagnoses"
+            >
+              Administrar diagnósticos
+            </Link>
+          )}
+          {user.role.name === 'ADMIN' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/patients"
+            >
+              Consultar pacientes
+            </Link>
+          )}
           <Link
             className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
             to="/users/assign-tenant"
           >
             Afiliar usuario a empresa
+          </Link>
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/patients/assign-tenant"
+          >
+            Afiliar paciente a empresa
           </Link>
           <Link
             className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
@@ -108,6 +170,68 @@ export function SessionSummary({ user, onSignOut }: SessionSummaryProps) {
       )}
       {(user.role.name === 'PSYCHOLOGIST' || user.role.name === 'PATIENT') && (
         <div className="mt-5 grid gap-3">
+          {user.role.name === 'PSYCHOLOGIST' && (
+            <Link
+              className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
+              to="/records"
+            >
+              Administrar expedientes clínicos
+            </Link>
+          )}
+          {user.role.name === 'PSYCHOLOGIST' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/patients"
+            >
+              Consultar pacientes
+            </Link>
+          )}
+          {user.role.name === 'PSYCHOLOGIST' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/medications"
+            >
+              Consultar medicamentos
+            </Link>
+          )}
+          {user.role.name === 'PSYCHOLOGIST' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/diagnosis-statuses"
+            >
+              Consultar estados de diagnóstico
+            </Link>
+          )}
+          {user.role.name === 'PSYCHOLOGIST' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/diagnoses"
+            >
+              Consultar diagnósticos
+            </Link>
+          )}
+          {user.role.name === 'PSYCHOLOGIST' && (
+            <Link
+              className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+              to="/psychologists/me"
+            >
+              Ver mi perfil profesional
+            </Link>
+          )}
+          {user.role.name === 'PATIENT' && (
+            <Link
+              className="rounded-lg bg-primary px-5 py-3 text-center text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
+              to="/patients/register"
+            >
+              Crear mi perfil de paciente
+            </Link>
+          )}
+          <Link
+            className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+            to="/psychologists"
+          >
+            Consultar psicólogos
+          </Link>
           <Link
             className="rounded-lg bg-surface-container px-5 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
             to="/specialties"
