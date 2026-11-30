@@ -6,4 +6,5 @@ public class AvailabilityQueryDto
     public DateOnly DateTo { get; set; }
     public int? DurationMinutes { get; set; }
     public string Timezone { get; set; } = "America/Tegucigalpa";
+    public Guid? ExcludeAppointmentId { get; set; }
 }

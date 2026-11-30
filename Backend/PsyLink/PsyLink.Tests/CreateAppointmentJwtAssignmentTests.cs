@@ -3,6 +3,9 @@ using PsyLink.Application.Features.Appointments.DTOs;
 using PsyLink.Application.Features.Appointments.Services.Commands;
 using PsyLink.Application.Features.Appointments.Services.Handlers.CreateAppointment;
 using PsyLink.Application.Features.Appointments.Validators;
+using PsyLink.Application.Features.Psychologists.DTOs;
+using PsyLink.Application.Features.Psychologists.Services.Handlers.GetPsychologistAvailability;
+using PsyLink.Application.Features.Psychologists.Services.Queries;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Identity;
@@ -60,6 +63,58 @@ public sealed class CreateAppointmentJwtAssignmentTests
         Assert.Equal(fixture.PsychologistId, appointmentRepository.AddedAppointment?.PsychologistId);
         Assert.Null(response.PatientName);
         Assert.Equal(fixture.PsychologistUserName, response.PsychologistName);
+    }
+
+    [Fact]
+    public async Task AvailabilityCanExcludeTheAppointmentBeingRescheduled()
+    {
+        var fixture = await SeedAsync(RoleNames.Patient);
+        await using var context = fixture.CreateContext();
+        var appointment = Appointment.Schedule(
+            fixture.PsychologistId,
+            fixture.PatientId,
+            fixture.TenantId,
+            fixture.DateAt,
+            new TimeOnly(10, 0),
+            new TimeOnly(11, 0));
+        context.Appointments.Add(appointment);
+        await context.SaveChangesAsync();
+
+        var handler = new GetPsychologistAvailabilityHandler(
+            new PsychologistRepository(context),
+            new WorkScheduleRepository(context),
+            new AppointmentRepository(context),
+            fixture.CurrentUser);
+        var timezone = TimeZoneInfo.FindSystemTimeZoneById("America/Tegucigalpa");
+
+        async Task<AvailabilityResponseDto> GetAvailability(Guid? excludeAppointmentId)
+        {
+            var result = await handler.Handle(
+                new GetPsychologistAvailabilityQuery(
+                    fixture.PsychologistId,
+                    new AvailabilityQueryDto
+                    {
+                        DateFrom = fixture.DateAt,
+                        DateTo = fixture.DateAt,
+                        DurationMinutes = 60,
+                        Timezone = timezone.Id,
+                        ExcludeAppointmentId = excludeAppointmentId
+                    }),
+                CancellationToken.None);
+            return Assert.Single(result);
+        }
+
+        var withoutExclusion = await GetAvailability(null);
+        var withExclusion = await GetAvailability(appointment.AppointmentId);
+
+        Assert.DoesNotContain(
+            withoutExclusion.Slots,
+            slot => TimeZoneInfo.ConvertTime(slot.StartsAt, timezone).TimeOfDay ==
+                    new TimeSpan(10, 0, 0));
+        Assert.Contains(
+            withExclusion.Slots,
+            slot => TimeZoneInfo.ConvertTime(slot.StartsAt, timezone).TimeOfDay ==
+                    new TimeSpan(10, 0, 0));
     }
 
     private static CreateAppointmentCommand CreateCommand(

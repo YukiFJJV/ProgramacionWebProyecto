@@ -79,6 +79,9 @@ export function getPsychologistAvailability(
     durationMinutes: String(query.durationMinutes),
     timezone: query.timezone,
   });
+  if (query.excludeAppointmentId) {
+    searchParams.set('excludeAppointmentId', query.excludeAppointmentId);
+  }
 
   return apiRequest(
     `/psychologists/${encodeURIComponent(psychologistId)}/availability?${searchParams.toString()}`,

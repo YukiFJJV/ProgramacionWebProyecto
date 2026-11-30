@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { getPsychologistAvailability } from '../api/appointmentsApi';
 import type {
   AppointmentAvailabilitySlotDto,
@@ -8,6 +8,7 @@ import { AppointmentFeedback } from './AppointmentFeedback';
 
 interface AppointmentSlotPickerProps {
   psychologistId: string;
+  excludeAppointmentId?: string;
   defaultDate?: string;
   defaultDurationMinutes?: number;
   onSelectionChange: (selection: AppointmentSlotSelection | null) => void;
@@ -15,15 +16,19 @@ interface AppointmentSlotPickerProps {
 
 const timezone = 'America/Tegucigalpa';
 
-function localDateString(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 function today(): string {
-  return localDateString(new Date());
+  const parts = new Intl.DateTimeFormat('en-US', {
+    calendar: 'gregory',
+    day: '2-digit',
+    month: '2-digit',
+    numberingSystem: 'latn',
+    timeZone: timezone,
+    year: 'numeric',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function formatTime(value: string): string {
@@ -53,6 +58,7 @@ function getDefaultDate(date?: string): string {
 
 export function AppointmentSlotPicker({
   psychologistId,
+  excludeAppointmentId,
   defaultDate,
   defaultDurationMinutes = 60,
   onSelectionChange,
@@ -75,11 +81,15 @@ export function AppointmentSlotPicker({
     onSelectionChange(null);
   }
 
-  async function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleSearch() {
     clearSelection();
     setError(null);
     const duration = Number(durationMinutes);
+
+    if (!dateAt) {
+      setError('Selecciona una fecha para consultar disponibilidad.');
+      return;
+    }
 
     if (dateAt < today()) {
       setError('La fecha de la cita no puede ser anterior a hoy.');
@@ -98,6 +108,7 @@ export function AppointmentSlotPicker({
         dateTo: dateAt,
         durationMinutes: duration,
         timezone,
+        excludeAppointmentId,
       });
       const day = availability.find((item) => item.date === dateAt);
       setSlots(day?.slots ?? []);
@@ -132,7 +143,7 @@ export function AppointmentSlotPicker({
           sus citas existentes. Zona horaria: Honduras.
         </p>
       </div>
-      <form className="grid gap-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={handleSearch}>
+      <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto]">
         <label className="grid gap-2 text-sm font-medium text-on-surface" htmlFor="appointment-date">
           Fecha
           <input
@@ -170,11 +181,12 @@ export function AppointmentSlotPicker({
         <button
           className="self-end rounded-lg bg-surface-container px-4 py-3 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high disabled:cursor-wait disabled:opacity-60"
           disabled={isLoading}
-          type="submit"
+          onClick={() => void handleSearch()}
+          type="button"
         >
           {isLoading ? 'Buscando…' : 'Consultar'}
         </button>
-      </form>
+      </div>
       {error && <AppointmentFeedback>{error}</AppointmentFeedback>}
       {slots.length > 0 && (
         <fieldset className="space-y-3">

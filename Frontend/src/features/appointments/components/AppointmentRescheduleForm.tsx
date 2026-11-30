@@ -130,6 +130,11 @@ export function AppointmentRescheduleForm({
         <AppointmentFeedback>{psychologistError}</AppointmentFeedback>
       )}
       <AppointmentSlotPicker
+        excludeAppointmentId={
+          psychologistId === appointment.psychologistId
+            ? appointment.appointmentId
+            : undefined
+        }
         key={psychologistId}
         defaultDate={appointment.dateAt}
         defaultDurationMinutes={getDurationMinutes(

@@ -57,6 +57,7 @@ export interface AppointmentAvailabilityQueryDto {
   dateTo: string;
   durationMinutes: number;
   timezone: string;
+  excludeAppointmentId?: string;
 }
 
 export interface AppointmentAvailabilityDto {

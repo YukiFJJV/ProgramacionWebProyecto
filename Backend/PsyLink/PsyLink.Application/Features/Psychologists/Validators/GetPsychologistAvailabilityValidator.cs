@@ -31,6 +31,10 @@ public sealed class GetPsychologistAvailabilityValidator
                 .GreaterThan(0)
                 .LessThanOrEqualTo(1440)
                 .WithMessage("Debe especificar una duración válida en minutos.");
+            RuleFor(query => query.Availability.ExcludeAppointmentId)
+                .Must(appointmentId =>
+                    !appointmentId.HasValue || appointmentId.Value != Guid.Empty)
+                .WithMessage("El identificador de la cita a excluir no es válido.");
             RuleFor(query => query.Availability.Timezone)
                 .NotEmpty()
                 .Must(IsTimeZoneValid)

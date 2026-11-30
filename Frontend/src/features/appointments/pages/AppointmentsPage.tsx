@@ -22,6 +22,7 @@ export function AppointmentsPage() {
   });
   const [appliedFilters, setAppliedFilters] = useState(filters);
   const [filterError, setFilterError] = useState<string | null>(null);
+  const [rescheduleSuccess, setRescheduleSuccess] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<
     string | null
@@ -59,6 +60,7 @@ export function AppointmentsPage() {
     setAppliedFilters(filters);
     setPage(1);
     setSelectedAppointmentId(null);
+    setRescheduleSuccess(false);
     clearRescheduleError();
   }
 
@@ -66,6 +68,7 @@ export function AppointmentsPage() {
     appointmentId: string,
     request: Parameters<typeof rescheduleAppointment>[1],
   ): Promise<boolean> {
+    setRescheduleSuccess(false);
     const result = await reschedule(appointmentId, request);
     if (!result) {
       return false;
@@ -73,11 +76,13 @@ export function AppointmentsPage() {
 
     setSelectedAppointmentId(null);
     appointments.reload();
+    setRescheduleSuccess(true);
     return true;
   }
 
   function toggleReschedule(appointmentId: string) {
     clearRescheduleError();
+    setRescheduleSuccess(false);
     setSelectedAppointmentId((current) =>
       current === appointmentId ? null : appointmentId,
     );
@@ -157,6 +162,14 @@ export function AppointmentsPage() {
         )}
         {appointments.error && (
           <AppointmentFeedback>{appointments.error}</AppointmentFeedback>
+        )}
+        {rescheduleSuccess && (
+          <p
+            className="rounded-xl bg-primary-fixed/40 px-4 py-3 text-sm text-on-surface"
+            role="status"
+          >
+            La cita se reagendó correctamente.
+          </p>
         )}
         {appointments.data && (
           <AppointmentsList

@@ -46,6 +46,31 @@ public sealed class GetPsychologistAvailabilityHandler(
             throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el psicólogo {request.PsychologistId}.");
         }
 
+        if (request.Availability.ExcludeAppointmentId is Guid excludedAppointmentId)
+        {
+            var excludedAppointment = await appointmentRepository.GetByIdForTenantAsync(
+                    excludedAppointmentId,
+                    psychologist.TenantId,
+                    cancellationToken)
+                ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException(
+                    $"No se encontró la cita {excludedAppointmentId}.");
+            var belongsToCurrentUser = currentUser.RoleName switch
+            {
+                RoleNames.Admin or RoleNames.SuperAdmin => true,
+                RoleNames.Patient => excludedAppointment.Patient?.UserId == currentUser.UserId,
+                RoleNames.Psychologist => excludedAppointment.Psychologist?.UserId == currentUser.UserId,
+                _ => false
+            };
+            var canExcludeAppointment =
+                excludedAppointment.PsychologistId == psychologist.PsychologistId &&
+                belongsToCurrentUser;
+            if (!canExcludeAppointment)
+            {
+                throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                    "Solo puedes excluir una cita propia del psicólogo consultado.");
+            }
+        }
+
         var schedules = await workScheduleRepository.GetByPsychologistAsync(
             psychologist.PsychologistId,
             psychologist.TenantId,
@@ -82,6 +107,8 @@ public sealed class GetPsychologistAvailabilityHandler(
                         IsValidLocalTime(date, startsAt, timezone) &&
                         IsValidLocalTime(date, endsAt, timezone) &&
                         !appointments.Any(appointment =>
+                            (!request.Availability.ExcludeAppointmentId.HasValue ||
+                             appointment.AppointmentId != request.Availability.ExcludeAppointmentId.Value) &&
                             appointment.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed &&
                             appointment.DateAt == date &&
                             startsAt < appointment.EndsAt &&
