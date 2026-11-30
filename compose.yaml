@@ -1,29 +1,8 @@
+include:
+  - ./Backend/compose.yaml
+  - ./Frontend/compose.yaml
+
 services:
-  api:
-    build:
-      context: ./Backend/PsyLink
-      dockerfile: PsyLink.API/Dockerfile
-    env_file:
-      - path: ./.env.docker
-        format: raw
-    environment:
-      ASPNETCORE_ENVIRONMENT: Production
-      ASPNETCORE_URLS: http://+:8080
-    expose:
-      - "8080"
-
-  frontend:
-    build:
-      context: ./Frontend
-      args:
-        VITE_API_BASE_URL: /api
-        VITE_RTC_DEBUG: "true"
-        VITE_RTC_FORCE_RELAY: "false"
-    ports:
-      - "127.0.0.1:3000:80"
-    depends_on:
-      - api
-
   coturn:
     image: coturn/coturn:4.6.3
     restart: unless-stopped

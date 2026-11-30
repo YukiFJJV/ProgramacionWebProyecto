@@ -10,7 +10,7 @@ Se levantan únicamente el frontend y la API. La API usa una base de Neon existe
    docker compose up --build
    ```
 
-4. Abre el frontend en <http://localhost:5173>. La API y su documentación de desarrollo estarán en <http://localhost:5220> y <http://localhost:5220/scalar>.
+4. Abre el frontend en <http://localhost:3000>. La API estará disponible internamente como el servicio `api`; si necesitas acceder directamente, agrega un puerto en [Backend/compose.yaml](Backend/compose.yaml).
 5. Para detener los contenedores, usa `Ctrl+C` y luego `docker compose down`.
 
 La URL de Neon debe apuntar a una base cuyo esquema ya tenga aplicadas las migraciones del backend. Los puertos se enlazan solo a `localhost`.

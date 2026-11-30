@@ -1,0 +1,13 @@
+services:
+  api:
+    build:
+      context: ./PsyLink
+      dockerfile: PsyLink.API/Dockerfile
+    env_file:
+      - path: ../.env.docker
+        format: raw
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+    expose:
+      - "8080"

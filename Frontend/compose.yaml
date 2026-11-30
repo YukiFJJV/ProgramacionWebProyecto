@@ -1,0 +1,10 @@
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_RTC_DEBUG: "true"
+        VITE_RTC_FORCE_RELAY: "false"
+    ports:
+      - "127.0.0.1:3000:80"
