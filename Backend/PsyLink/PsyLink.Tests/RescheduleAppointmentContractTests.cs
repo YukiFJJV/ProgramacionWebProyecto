@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using PsyLink.Application.Features.Appointments;
 using PsyLink.API.Middlewares;
 using PsyLink.Application.Features.Appointments.DTOs;
 using PsyLink.Application.Features.Appointments.Services.Commands;
@@ -37,7 +38,7 @@ public sealed class RescheduleAppointmentContractTests
             request.StartsAt,
             request.EndsAt);
 
-        var result = await new RescheduleAppointmentValidator().ValidateAsync(command);
+        var result = await new RescheduleAppointmentValidator(TimeProvider.System).ValidateAsync(command);
 
         Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(error => error.ErrorMessage)));
     }
@@ -52,12 +53,62 @@ public sealed class RescheduleAppointmentContractTests
             null,
             null);
 
-        var result = await new RescheduleAppointmentValidator().ValidateAsync(command);
+        var result = await new RescheduleAppointmentValidator(TimeProvider.System).ValidateAsync(command);
 
         Assert.False(result.IsValid);
         Assert.Contains(
             result.Errors,
             error => error.ErrorMessage == "Debe especificar al menos un campo para reprogramar la cita.");
+    }
+
+    [Fact]
+    public void RescheduleDateValidationUsesTegucigalpaDateAfterUtcMidnight()
+    {
+        var timeProvider = new FixedTimeProvider(
+            new DateTimeOffset(2026, 12, 1, 0, 30, 0, TimeSpan.Zero));
+        var validator = new RescheduleAppointmentValidator(timeProvider);
+
+        var todayResult = validator.Validate(new RescheduleAppointmentCommand(
+            Guid.NewGuid(),
+            null,
+            new DateOnly(2026, 11, 30),
+            new TimeOnly(20, 0),
+            new TimeOnly(21, 0)));
+        var yesterdayResult = validator.Validate(new RescheduleAppointmentCommand(
+            Guid.NewGuid(),
+            null,
+            new DateOnly(2026, 11, 29),
+            new TimeOnly(20, 0),
+            new TimeOnly(21, 0)));
+
+        Assert.True(todayResult.IsValid);
+        Assert.Contains(
+            yesterdayResult.Errors,
+            error => error.ErrorMessage == "La fecha de la cita no puede ser anterior a hoy.");
+    }
+
+    [Fact]
+    public void AppointmentStartMustBeFutureInTegucigalpaTime()
+    {
+        var utcNow = new DateTimeOffset(2026, 12, 1, 0, 30, 0, TimeSpan.Zero);
+        var validator = new RescheduleAppointmentValidator(new FixedTimeProvider(utcNow));
+
+        Assert.True(AppointmentTimeRules.StartsInFuture(
+            new DateOnly(2026, 11, 30),
+            new TimeOnly(20, 0),
+            utcNow));
+        Assert.False(AppointmentTimeRules.StartsInFuture(
+            new DateOnly(2026, 11, 30),
+            new TimeOnly(18, 0),
+            utcNow));
+        Assert.Contains(
+            validator.Validate(new RescheduleAppointmentCommand(
+                Guid.NewGuid(),
+                null,
+                new DateOnly(2026, 11, 30),
+                new TimeOnly(18, 0),
+                new TimeOnly(19, 0))).Errors,
+            error => error.ErrorMessage == "La fecha y hora de inicio de la cita deben ser futuras.");
     }
 
     [Fact]
@@ -132,5 +183,10 @@ public sealed class RescheduleAppointmentContractTests
 
         Assert.False(invokedNext);
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 }

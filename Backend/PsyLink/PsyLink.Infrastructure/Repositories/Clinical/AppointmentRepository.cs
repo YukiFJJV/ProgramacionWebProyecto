@@ -239,6 +239,7 @@ public sealed class AppointmentRepository : IAppointmentRepository
         await _context.Appointments.AddAsync(
             appointment,
             cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 
@@ -277,6 +278,7 @@ public sealed class AppointmentRepository : IAppointmentRepository
             _context.Appointments.Update(appointment);
         }
 
+        await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return true;

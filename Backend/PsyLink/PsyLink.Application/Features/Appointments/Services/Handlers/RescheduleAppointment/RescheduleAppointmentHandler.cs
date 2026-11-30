@@ -1,9 +1,10 @@
 using FluentValidation;
 using MediatR;
+using PsyLink.Application.Common.Authorization;
+using PsyLink.Application.Features.Appointments;
 using PsyLink.Application.Features.Appointments.DTOs;
 using PsyLink.Application.Features.Appointments.Services.Commands;
 using PsyLink.Application.Features.Appointments.Services.Handlers.CreateAppointment;
-using PsyLink.Application.Common.Authorization;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
 using PsyLink.Domain.Identity;
@@ -15,7 +16,8 @@ public sealed class RescheduleAppointmentHandler(
     IPatientRepository patientRepository,
     IPsychologistRepository psychologistRepository,
     IWorkScheduleRepository workScheduleRepository,
-    ICurrentUserService currentUser)
+    ICurrentUserService currentUser,
+    TimeProvider timeProvider)
     : IRequestHandler<RescheduleAppointmentCommand, AppointmentResponseDto>
 {
     public async Task<AppointmentResponseDto> Handle(
@@ -102,6 +104,12 @@ public sealed class RescheduleAppointmentHandler(
         if (endsAt <= startsAt)
         {
             throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("La hora final debe ser posterior a la hora inicial.");
+        }
+
+        if (!AppointmentTimeRules.StartsInFuture(dateAt, startsAt, timeProvider.GetUtcNow()))
+        {
+            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
+                "La fecha y hora de inicio de la cita deben ser futuras.");
         }
 
         var schedules = await workScheduleRepository.GetByPsychologistAsync(

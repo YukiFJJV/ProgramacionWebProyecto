@@ -1,11 +1,12 @@
 using FluentValidation;
+using PsyLink.Application.Features.Appointments;
 using PsyLink.Application.Features.Appointments.Services.Commands;
 
 namespace PsyLink.Application.Features.Appointments.Validators;
 
 public sealed class RescheduleAppointmentValidator : AbstractValidator<RescheduleAppointmentCommand>
 {
-    public RescheduleAppointmentValidator()
+    public RescheduleAppointmentValidator(TimeProvider timeProvider)
     {
         RuleFor(command => command.AppointmentId).NotEmpty();
         RuleFor(command => command)
@@ -28,7 +29,16 @@ public sealed class RescheduleAppointmentValidator : AbstractValidator<Reschedul
         RuleFor(command => command.DateAt)
             .Must(dateAt =>
                 !dateAt.HasValue ||
-                dateAt.Value >= DateOnly.FromDateTime(DateTime.UtcNow))
+                dateAt.Value >= AppointmentTimeRules.GetBusinessDate(timeProvider.GetUtcNow()))
             .WithMessage("La fecha de la cita no puede ser anterior a hoy.");
+        RuleFor(command => command)
+            .Must(command =>
+                !command.DateAt.HasValue ||
+                !command.StartsAt.HasValue ||
+                AppointmentTimeRules.StartsInFuture(
+                    command.DateAt.Value,
+                    command.StartsAt.Value,
+                    timeProvider.GetUtcNow()))
+            .WithMessage("La fecha y hora de inicio de la cita deben ser futuras.");
     }
 }
