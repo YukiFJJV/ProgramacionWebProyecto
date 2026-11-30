@@ -151,6 +151,7 @@ public sealed class WorkScheduleRepository : IWorkScheduleRepository
             }
 
             _context.WorkSchedules.Update(schedule);
+            await _context.SaveChangesAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
 

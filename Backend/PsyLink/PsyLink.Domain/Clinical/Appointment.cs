@@ -99,6 +99,14 @@ public class Appointment : ITenantScoped
         RescheduleCount++;
     }
 
+    public void AssignPsychologist(Guid psychologistId)
+    {
+        if (psychologistId == Guid.Empty)
+            throw new DomainException("El psicólogo es obligatorio.");
+
+        PsychologistId = psychologistId;
+    }
+
     public void Confirm()
     {
         if (Status != AppointmentStatus.Pending)

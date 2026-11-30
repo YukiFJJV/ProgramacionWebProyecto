@@ -93,14 +93,24 @@ export function TopHeaderBar({
             {config.headerAction.label}
           </ActionLink>
           {rightSlot}
-          <div className="hidden items-center gap-2 border-l border-outline-variant/60 pl-3 sm:flex">
+          <Link
+            aria-label={`Abrir mi perfil de ${user.firstName} ${user.lastName}`}
+            className="hidden items-center gap-2 border-l border-outline-variant/60 pl-3 cursor-pointer rounded-lg transition-colors hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex"
+            to={
+              user.role.name === 'PSYCHOLOGIST'
+                ? '/psychologists/me'
+                : user.role.name === 'USER' || user.role.name === 'PATIENT'
+                  ? '/my-profile'
+                  : '/session'
+            }
+          >
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-on-primary">
               {initials}
             </span>
             <span className="hidden max-w-32 truncate text-sm font-semibold text-on-surface xl:block">
               {user.firstName}
             </span>
-          </div>
+          </Link>
           <button
             aria-label="Cerrar sesión"
             className="flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"

@@ -31,7 +31,13 @@ public sealed class EndVideoCallHandler(
                 "La sesión de videollamada no corresponde a los participantes actuales de la cita.");
         }
 
-        session.EndCall(timeProvider.GetUtcNow().UtcDateTime);
+        var now = timeProvider.GetUtcNow();
+        if (now < context.Schedule.ScheduledEndUtc)
+        {
+            return Unit.Value;
+        }
+
+        session.EndCall(now.UtcDateTime);
         await sessionRepository.UpdateAsync(session, cancellationToken);
         return Unit.Value;
     }

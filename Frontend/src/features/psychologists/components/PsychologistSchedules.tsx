@@ -4,6 +4,7 @@ interface PsychologistSchedulesProps {
   error: string | null;
   isLoading: boolean;
   schedules: ScheduleResponseDto[] | null;
+  onEdit?: (schedule: ScheduleResponseDto) => void;
 }
 
 const weekDayLabels: Record<string, string> = {
@@ -24,6 +25,7 @@ export function PsychologistSchedules({
   error,
   isLoading,
   schedules,
+  onEdit,
 }: PsychologistSchedulesProps) {
   return (
     <section className="space-y-4">
@@ -60,9 +62,23 @@ export function PsychologistSchedules({
               className="rounded-xl bg-surface-container-lowest p-5 shadow-sm"
               key={schedule.scheduleId}
             >
-              <p className="font-semibold text-on-surface">
-                {weekDayLabels[schedule.weekDay] ?? schedule.weekDay}
-              </p>
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-semibold text-on-surface">
+                  {weekDayLabels[schedule.weekDay] ?? schedule.weekDay}
+                </p>
+                {onEdit && (
+                  <button
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-surface-container px-3 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+                    onClick={() => onEdit(schedule)}
+                    type="button"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      edit
+                    </span>
+                    Editar horario
+                  </button>
+                )}
+              </div>
               <p className="mt-2 text-sm text-on-surface-variant">
                 {formatTime(schedule.startsAt)}–{formatTime(schedule.endsAt)}
               </p>

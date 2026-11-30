@@ -107,6 +107,13 @@ public sealed class VideoCallHub(
                 departure.UserId,
                 Context.ConnectionAborted);
         }
+
+        if (departure?.ShouldCompleteSession == true)
+        {
+            await sender.Send(
+                new EndVideoCallCommand(appointmentId),
+                Context.ConnectionAborted);
+        }
     }
 
     public Task SendOffer(Guid appointmentId, string sdp) =>
@@ -119,13 +126,40 @@ public sealed class VideoCallHub(
         Guid appointmentId,
         string candidate,
         string? sdpMid,
-        int? sdpMLineIndex) =>
+        int? sdpMLineIndex,
+        string? usernameFragment = null) =>
         SendToPeerAsync(
             appointmentId,
             "ReceiveIceCandidate",
             candidate,
             sdpMid,
-            sdpMLineIndex);
+            sdpMLineIndex,
+            usernameFragment);
+
+    public async Task RequestIceRestart(Guid appointmentId)
+    {
+        var caller = GetCaller();
+        if (caller.Role != VideoCallParticipantRole.Client)
+        {
+            throw new HubException(
+                "Solo el paciente puede solicitar que se reinicie la negociación ICE.");
+        }
+
+        var peer = waitingRoomTracker.GetPeer(
+            appointmentId,
+            caller.UserId,
+            caller.Role,
+            Context.ConnectionId);
+        if (peer is null)
+        {
+            throw new HubException(
+                "La señalización solo está disponible mientras ambos participantes estén conectados a la sala.");
+        }
+
+        await Clients.Client(peer.ConnectionId).SendAsync(
+            "RequestIceRestart",
+            Context.ConnectionAborted);
+    }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
@@ -144,6 +178,13 @@ public sealed class VideoCallHub(
                     "PeerLeft",
                     departure.Role.ToString(),
                     departure.UserId);
+            }
+
+            if (departure.ShouldCompleteSession)
+            {
+                await sender.Send(
+                    new EndVideoCallCommand(departure.AppointmentId),
+                    Context.ConnectionAborted);
             }
         }
 
@@ -168,9 +209,15 @@ public sealed class VideoCallHub(
                 "La señalización solo está disponible mientras ambos participantes estén conectados a la sala.");
         }
 
-        if (arguments.Length == 0 ||
-            arguments[0] is not string payload ||
-            string.IsNullOrWhiteSpace(payload))
+        var isEndOfCandidatesMarker =
+            eventName == "ReceiveIceCandidate" &&
+            arguments.Length >= 3 &&
+            arguments[0] is string { Length: 0 } &&
+            (arguments[1] is string || arguments[2] is int);
+        if (!isEndOfCandidatesMarker &&
+            (arguments.Length == 0 ||
+             arguments[0] is not string payload ||
+             string.IsNullOrWhiteSpace(payload)))
         {
             throw new HubException("El mensaje de señalización está vacío.");
         }

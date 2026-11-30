@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getPsychologistAvailability } from '../api/psychologistsApi';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import { usePsychologistMutation } from '../hooks/usePsychologistMutation';
+import { dateOffsetInTimeZone } from '../utils/psychologistCalendarDate.mjs';
 import type {
   AvailabilityQueryDto,
   AvailabilityResponseDto,
@@ -14,11 +15,7 @@ interface PsychologistAvailabilityProps {
   psychologistId: string;
 }
 
-function dateOffset(days: number) {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
-}
+const defaultAvailabilityTimezone = 'America/Tegucigalpa';
 
 function formatDateTime(value: string, timezone: string) {
   return new Intl.DateTimeFormat('es-HN', {
@@ -32,10 +29,14 @@ export function PsychologistAvailability({
   psychologistId,
 }: PsychologistAvailabilityProps) {
   const { role } = useAuth();
-  const [dateFrom, setDateFrom] = useState(dateOffset(0));
-  const [dateTo, setDateTo] = useState(dateOffset(7));
+  const [timezone, setTimezone] = useState(defaultAvailabilityTimezone);
+  const [dateFrom, setDateFrom] = useState(() =>
+    dateOffsetInTimeZone(new Date(), defaultAvailabilityTimezone, 0) ?? '',
+  );
+  const [dateTo, setDateTo] = useState(() =>
+    dateOffsetInTimeZone(new Date(), defaultAvailabilityTimezone, 7) ?? '',
+  );
   const [durationMinutes, setDurationMinutes] = useState('60');
-  const [timezone, setTimezone] = useState('America/Tegucigalpa');
   const [availability, setAvailability] =
     useState<AvailabilityResponseDto[] | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export function PsychologistAvailability({
     AvailabilityResponseDto[],
     [string, AvailabilityQueryDto]
   >(getPsychologistAvailability);
+  const today = dateOffsetInTimeZone(new Date(), timezone, 0);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,11 +62,6 @@ export function PsychologistAvailability({
       return;
     }
 
-    if (dateFrom < dateOffset(0)) {
-      setValidationError('La fecha inicial no puede ser anterior a hoy.');
-      return;
-    }
-
     if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
       setValidationError('La duración debe estar entre 1 y 1440 minutos.');
       return;
@@ -74,6 +71,17 @@ export function PsychologistAvailability({
       new Intl.DateTimeFormat('es-HN', { timeZone: timezone });
     } catch {
       setValidationError('Ingresa una zona horaria válida.');
+      return;
+    }
+
+    const localToday = dateOffsetInTimeZone(new Date(), timezone);
+    if (!localToday) {
+      setValidationError('No se pudo determinar la fecha local.');
+      return;
+    }
+
+    if (dateFrom < localToday) {
+      setValidationError('La fecha inicial no puede ser anterior a hoy.');
       return;
     }
 
@@ -122,7 +130,7 @@ export function PsychologistAvailability({
             <input
               className="w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
               id="availability-date-from"
-              min={dateOffset(0)}
+              min={today ?? undefined}
               onChange={(event) => {
                 setDateFrom(event.target.value);
                 setAvailability(null);

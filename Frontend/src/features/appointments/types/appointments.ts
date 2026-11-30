@@ -46,6 +46,7 @@ export interface AppointmentCreateRequestDto {
 }
 
 export interface AppointmentUpdateRequestDto {
+  psychologistId?: string;
   dateAt: string;
   startsAt: string;
   endsAt: string;

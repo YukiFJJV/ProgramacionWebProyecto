@@ -27,7 +27,7 @@ public sealed class AppointmentVideoCallSchedulePolicy(
             -options.Value.EarlyJoinMinutes);
 
         return utcNow >= earliestJoin &&
-               utcNow <= schedule.ScheduledEndUtc;
+               utcNow < schedule.ScheduledEndUtc;
     }
 
     private static DateTimeOffset ConvertLocalToUtc(

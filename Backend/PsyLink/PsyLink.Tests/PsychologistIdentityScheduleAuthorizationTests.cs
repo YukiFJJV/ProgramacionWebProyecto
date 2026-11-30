@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using PsyLink.Application.Common.Exceptions;
 using PsyLink.Application.Features.Psychologists.Services.Handlers.GetCurrentPsychologistProfile;
 using PsyLink.Application.Features.Psychologists.Services.Queries;
@@ -96,6 +97,40 @@ public sealed class PsychologistIdentityScheduleAuthorizationTests
             CancellationToken.None));
     }
 
+    [Fact]
+    public async Task UpdatingSchedulePersistsTheNewTime()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var tenantId = Guid.NewGuid();
+        var psychologistId = Guid.NewGuid();
+
+        await using var context = CreateContext(databaseName, tenantId);
+        var schedule = WorkSchedule.Create(
+            psychologistId,
+            tenantId,
+            PsyLink.Domain.Clinical.WeekDay.Monday,
+            new TimeOnly(9, 0),
+            new TimeOnly(10, 0));
+        context.WorkSchedules.Add(schedule);
+        await context.SaveChangesAsync();
+
+        var repository = new WorkScheduleRepository(context);
+        schedule.Update(
+            PsyLink.Domain.Clinical.WeekDay.Monday,
+            new TimeOnly(11, 0),
+            new TimeOnly(12, 0));
+
+        Assert.True(await repository.UpdateIfNoOverlapAsync(
+            schedule,
+            CancellationToken.None));
+
+        context.ChangeTracker.Clear();
+        var persisted = await context.WorkSchedules
+            .SingleAsync(item => item.ScheduleId == schedule.ScheduleId);
+        Assert.Equal(new TimeOnly(11, 0), persisted.StartsAt);
+        Assert.Equal(new TimeOnly(12, 0), persisted.EndsAt);
+    }
+
     private static async Task<(Guid UserId, Guid PsychologistId, Guid OtherPsychologistId)>
         SeedPsychologistsAsync(string databaseName, Guid tenantId)
     {
@@ -174,6 +209,8 @@ public sealed class PsychologistIdentityScheduleAuthorizationTests
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(databaseName)
+            .ConfigureWarnings(warnings =>
+                warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
         return new ApplicationDbContext(
             options,

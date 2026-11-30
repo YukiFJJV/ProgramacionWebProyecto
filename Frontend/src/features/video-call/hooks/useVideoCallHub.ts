@@ -17,7 +17,9 @@ export interface VideoCallHubHandlers {
     candidate: string,
     sdpMid: string | null,
     sdpMLineIndex: number | null,
+    usernameFragment: string | null,
   ) => void;
+  onRequestIceRestart: () => void;
   onPeerLeft: (event: PeerLeftEvent) => void;
   onError: (message: string) => void;
 }
@@ -114,6 +116,7 @@ export function useVideoCallHub({
       candidate: string,
       sdpMid: string | null,
       sdpMLineIndex: number | null,
+      usernameFragment: string | null,
     ) => {
       const client = clientRef.current;
       if (!client || client.connection.state !== HubConnectionState.Connected) {
@@ -124,10 +127,19 @@ export function useVideoCallHub({
         candidate,
         sdpMid,
         sdpMLineIndex,
+        usernameFragment,
       );
     },
     [appointmentId],
   );
+
+  const requestIceRestart = useCallback(async () => {
+    const client = clientRef.current;
+    if (!client || client.connection.state !== HubConnectionState.Connected) {
+      throw new Error('No se puede solicitar un reinicio ICE: SignalR está desconectado.');
+    }
+    await client.requestIceRestart(appointmentId);
+  }, [appointmentId]);
 
   useEffect(() => {
     if (!enabled) {
@@ -152,12 +164,16 @@ export function useVideoCallHub({
       candidate: string,
       sdpMid: string | null,
       sdpMLineIndex: number | null,
+      usernameFragment: string | null,
     ) =>
       handlersRef.current.onReceiveIceCandidate(
         candidate,
         sdpMid,
         sdpMLineIndex,
+        usernameFragment,
       );
+    const onRequestIceRestart = () =>
+      handlersRef.current.onRequestIceRestart();
     const onPeerLeft = (role: string, userId: string) =>
       handlersRef.current.onPeerLeft({ role, userId });
 
@@ -166,6 +182,7 @@ export function useVideoCallHub({
     connection.on('ReceiveOffer', onReceiveOffer);
     connection.on('ReceiveAnswer', onReceiveAnswer);
     connection.on('ReceiveIceCandidate', onReceiveIceCandidate);
+    connection.on('RequestIceRestart', onRequestIceRestart);
     connection.on('PeerLeft', onPeerLeft);
     connection.onreconnecting(() => {
       if (!disposed) {
@@ -217,6 +234,7 @@ export function useVideoCallHub({
       connection.off('ReceiveOffer', onReceiveOffer);
       connection.off('ReceiveAnswer', onReceiveAnswer);
       connection.off('ReceiveIceCandidate', onReceiveIceCandidate);
+      connection.off('RequestIceRestart', onRequestIceRestart);
       connection.off('PeerLeft', onPeerLeft);
       if (clientRef.current === client) {
         clientRef.current = null;
@@ -249,5 +267,6 @@ export function useVideoCallHub({
     sendOffer,
     sendAnswer,
     sendIceCandidate,
+    requestIceRestart,
   };
 }

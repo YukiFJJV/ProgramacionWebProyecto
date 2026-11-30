@@ -90,12 +90,6 @@ public sealed class RescheduleAppointmentHandler(
         }
 
         var targetPsychologistId = request.PsychologistId ?? appointment.PsychologistId;
-        if (targetPsychologistId != appointment.PsychologistId)
-        {
-            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
-                "El cambio de psicólogo no está permitido en esta operación.");
-        }
-
         var psychologist = await psychologistRepository.GetByIdForTenantAsync(
                 targetPsychologistId,
                 tenantId,
@@ -130,6 +124,7 @@ public sealed class RescheduleAppointmentHandler(
             throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("El horario seleccionado se traslapa con otra cita.");
         }
 
+        appointment.AssignPsychologist(targetPsychologistId);
         appointment.Reschedule(dateAt, startsAt, endsAt);
 
         if (!await appointmentRepository.UpdateIfNoOverlapAsync(appointment, cancellationToken))

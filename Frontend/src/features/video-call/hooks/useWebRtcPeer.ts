@@ -1,8 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RemoteMediaState } from '../types/videoCall.types';
+import {
+  attachRtcDiagnostics,
+  createRtcDiagnosticId,
+  logRtc,
+  type RtcLogContext,
+} from '../services/rtcDiagnostics';
+import { createIceRestartController } from '../utils/iceRestartController.mjs';
+import {
+  partitionIceCandidatesForSdp,
+  shouldQueueIceCandidate,
+} from '../utils/iceCandidateQueue.mjs';
 
 interface UseWebRtcPeerOptions {
-  appointmentId: string;
+  role: string;
+  sessionId: string;
   iceServers: RTCIceServer[];
   localStream: MediaStream | null;
   audioEnabled: boolean;
@@ -13,6 +25,7 @@ interface UseWebRtcPeerOptions {
     candidate: string,
     sdpMid: string | null,
     sdpMLineIndex: number | null,
+    usernameFragment: string | null,
   ) => Promise<void>;
   onError: (message: string) => void;
 }
@@ -21,6 +34,7 @@ interface UseWebRtcPeerResult {
   remoteStream: MediaStream | null;
   remoteMediaState: RemoteMediaState | null;
   connectionState: RTCPeerConnectionState | 'closed';
+  isIceRestartExhausted: boolean;
   start: (shouldCreateOffer: boolean) => Promise<void>;
   handleOffer: (sdp: string) => Promise<void>;
   handleAnswer: (sdp: string) => Promise<void>;
@@ -28,12 +42,19 @@ interface UseWebRtcPeerResult {
     candidate: string,
     sdpMid: string | null,
     sdpMLineIndex: number | null,
+    usernameFragment: string | null,
   ) => Promise<void>;
+  retryIce: () => void;
   close: () => void;
 }
 
+const maximumQueuedIceCandidates = 256;
+const maximumQueuedOffers = 16;
+const maximumQueuedAnswers = 16;
+
 export function useWebRtcPeer({
-  appointmentId,
+  role,
+  sessionId,
   iceServers,
   localStream,
   audioEnabled,
@@ -44,11 +65,23 @@ export function useWebRtcPeer({
   onError,
 }: UseWebRtcPeerOptions): UseWebRtcPeerResult {
   const peerRef = useRef<RTCPeerConnection | null>(null);
+  const diagnosticsCleanupRef = useRef<(() => void) | null>(null);
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
   const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const pendingOffersRef = useRef<string[]>([]);
   const pendingAnswersRef = useRef<string[]>([]);
   const isOffererRef = useRef(false);
+  const remoteDescriptionUpdatingRef = useRef(false);
+  const negotiationQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const iceRestartControllerRef = useRef<
+    ReturnType<typeof createIceRestartController> | null
+  >(null);
+  const restartSequenceRef = useRef(0);
+  const diagnosticContextRef = useRef<RtcLogContext>({
+    role,
+    sessionId,
+    attemptId: 'not-started',
+  });
   const localMediaStateRef = useRef<RemoteMediaState>({
     audioEnabled,
     videoEnabled,
@@ -59,8 +92,39 @@ export function useWebRtcPeer({
     useState<RemoteMediaState | null>(null);
   const [connectionState, setConnectionState] =
     useState<RTCPeerConnectionState | 'closed'>('closed');
+  const [isIceRestartExhausted, setIsIceRestartExhausted] = useState(false);
 
+  diagnosticContextRef.current = {
+    ...diagnosticContextRef.current,
+    role,
+    sessionId,
+  };
   localMediaStateRef.current = { audioEnabled, videoEnabled };
+
+  const enqueueNegotiation = useCallback((operation: () => Promise<void>) => {
+    const result = negotiationQueueRef.current
+      .catch(() => undefined)
+      .then(operation);
+    negotiationQueueRef.current = result.catch(() => undefined);
+    return result;
+  }, []);
+
+  const enqueueIceCandidate = useCallback(
+    (candidate: RTCIceCandidateInit) => {
+      const queue = pendingIceCandidatesRef.current;
+      if (queue.length >= maximumQueuedIceCandidates) {
+        logRtc(
+          'ice-candidate-queue-overflow',
+          { dropped: 1 },
+          diagnosticContextRef.current,
+        );
+        onError('Se alcanzó el límite de candidatos ICE pendientes.');
+        return;
+      }
+      queue.push(candidate);
+    },
+    [onError],
+  );
 
   const sendMediaState = useCallback(() => {
     const channel = dataChannelRef.current;
@@ -99,176 +163,370 @@ export function useWebRtcPeer({
   );
 
   const flushPendingIceCandidates = useCallback(
-    async (peer: RTCPeerConnection) => {
-      const candidates = pendingIceCandidatesRef.current.splice(0);
-      for (const candidate of candidates) {
-        await peer.addIceCandidate(new RTCIceCandidate(candidate));
+    async (
+      peer: RTCPeerConnection,
+      previousRemoteSdp = '',
+    ) => {
+      const remoteSdp = peer.remoteDescription?.sdp;
+      if (!remoteSdp) {
+        return;
+      }
+
+      const { ready, deferred, stale } = partitionIceCandidatesForSdp(
+        pendingIceCandidatesRef.current,
+        remoteSdp,
+        previousRemoteSdp,
+      );
+      pendingIceCandidatesRef.current = deferred;
+      if (stale.length > 0) {
+        logRtc(
+          'ice-stale-candidates-discarded',
+          { count: stale.length },
+          diagnosticContextRef.current,
+        );
+      }
+      for (let index = 0; index < ready.length; index += 1) {
+        try {
+          await peer.addIceCandidate(new RTCIceCandidate(ready[index]));
+        } catch (error) {
+          pendingIceCandidatesRef.current = [
+            ...ready.slice(index),
+            ...pendingIceCandidatesRef.current,
+          ];
+          throw error;
+        }
       }
     },
     [],
   );
 
-  const createPeerConnection = useCallback(() => {
-    const peer = new RTCPeerConnection({ iceServers });
-    const stream = localStream;
-    const tracks = stream?.getTracks() ?? [];
-    const audioTrack = tracks.some((track) => track.kind === 'audio');
-    const videoTrack = tracks.some((track) => track.kind === 'video');
+  const applyRemoteDescription = useCallback(
+    async (
+      peer: RTCPeerConnection,
+      description: RTCSessionDescriptionInit,
+    ) => {
+      const previousRemoteSdp = peer.remoteDescription?.sdp ?? '';
+      remoteDescriptionUpdatingRef.current = true;
+      try {
+        await peer.setRemoteDescription(description);
+      } finally {
+        remoteDescriptionUpdatingRef.current = false;
+      }
+      await flushPendingIceCandidates(peer, previousRemoteSdp);
+    },
+    [flushPendingIceCandidates],
+  );
 
-    if (stream) {
-      stream.getTracks().forEach((track) => {
+  const createPeerConnection = useCallback(() => {
+    const forceRelay = import.meta.env.VITE_RTC_FORCE_RELAY === 'true';
+    const peer = new RTCPeerConnection({
+      iceServers,
+      iceTransportPolicy: forceRelay ? 'relay' : 'all',
+    });
+    diagnosticContextRef.current = {
+      role,
+      sessionId,
+      attemptId: createRtcDiagnosticId('peer'),
+    };
+
+    const stream = localStream;
+    for (const kind of ['audio', 'video'] as const) {
+      const track = stream?.getTracks().find(
+        (item) => item.kind === kind && item.readyState === 'live',
+      );
+      if (track && stream) {
         peer.addTrack(track, stream);
-      });
+      } else {
+        peer.addTransceiver(kind, { direction: 'sendrecv' });
+      }
     }
-    if (!audioTrack) {
-      peer.addTransceiver('audio', { direction: 'recvonly' });
-    }
-    if (!videoTrack) {
-      peer.addTransceiver('video', { direction: 'recvonly' });
-    }
+    diagnosticsCleanupRef.current = attachRtcDiagnostics(
+      peer,
+      forceRelay,
+      () => diagnosticContextRef.current,
+    );
 
     peer.ontrack = (event) => {
-      const streamFromEvent = event.streams[0];
-      if (streamFromEvent) {
-        remoteStreamRef.current = streamFromEvent;
-        setRemoteStream(streamFromEvent);
-        return;
+      const receivedTracks = event.streams.flatMap((remote) => remote.getTracks());
+      if (!receivedTracks.some((track) => track.id === event.track.id)) {
+        receivedTracks.push(event.track);
       }
-
-      const currentStream = remoteStreamRef.current ?? new MediaStream();
-      if (!currentStream.getTracks().some((track) => track.id === event.track.id)) {
-        currentStream.addTrack(event.track);
-      }
-      remoteStreamRef.current = currentStream;
-      setRemoteStream(new MediaStream(currentStream.getTracks()));
+      const tracksById = new Map(
+        [
+          ...(remoteStreamRef.current?.getTracks() ?? []),
+          ...receivedTracks,
+        ].map((track) => [track.id, track]),
+      );
+      const nextStream = new MediaStream([...tracksById.values()]);
+      remoteStreamRef.current = nextStream;
+      setRemoteStream(nextStream);
     };
 
     peer.onicecandidate = (event) => {
       const candidate = event.candidate;
       if (candidate) {
+        logRtc(
+          'local-ice-candidate',
+          {
+            type: candidate.type,
+            protocol: candidate.protocol,
+            sdpMid: candidate.sdpMid,
+            sdpMLineIndex: candidate.sdpMLineIndex,
+            usernameFragment: candidate.usernameFragment,
+          },
+          diagnosticContextRef.current,
+        );
         void sendIceCandidate(
           candidate.candidate,
           candidate.sdpMid,
           candidate.sdpMLineIndex,
+          candidate.usernameFragment,
         ).catch((error: unknown) => {
-          console.error('No se pudo enviar un candidato ICE.', error);
+          onError(
+            `No se pudo enviar un candidato ICE. ${getErrorMessage(error)}`,
+          );
         });
       }
     };
 
     peer.onconnectionstatechange = () => {
       setConnectionState(peer.connectionState);
+      if (peer.connectionState === 'connected') {
+        iceRestartControllerRef.current?.markConnected();
+      }
     };
     peer.oniceconnectionstatechange = () => {
       if (
-        peer.iceConnectionState !== 'failed' ||
-        !isOffererRef.current
+        peer.iceConnectionState === 'connected' ||
+        peer.iceConnectionState === 'completed'
       ) {
+        iceRestartControllerRef.current?.markConnected();
         return;
       }
 
-      void (async () => {
-        peer.restartIce();
-        const offer = await peer.createOffer({ iceRestart: true });
+      if (
+        isOffererRef.current &&
+        (peer.iceConnectionState === 'failed' ||
+          peer.iceConnectionState === 'disconnected')
+      ) {
+        iceRestartControllerRef.current?.requestRetry();
+      }
+    };
+    peer.onnegotiationneeded = () => {
+      if (!isOffererRef.current) {
+        return;
+      }
+
+      void enqueueNegotiation(async () => {
+        if (
+          peerRef.current !== peer ||
+          !isPeerStable(peer) ||
+          !isOffererRef.current
+        ) {
+          return;
+        }
+
+        const offer = await peer.createOffer();
+        if (peerRef.current !== peer || !isPeerStable(peer)) {
+          return;
+        }
         await peer.setLocalDescription(offer);
-        if (peer.localDescription?.sdp) {
+        if (peerRef.current === peer && peer.localDescription?.sdp) {
           await sendOffer(peer.localDescription.sdp);
         }
-      })().catch((error: unknown) => {
-        onError(`No se pudo reiniciar la conexión WebRTC. ${getErrorMessage(error)}`);
+      }).catch((error: unknown) => {
+        onError(
+          `No se pudo completar la renegociación WebRTC. ${getErrorMessage(error)}`,
+        );
       });
     };
     peer.ondatachannel = (event) => attachDataChannel(event.channel);
+
+    iceRestartControllerRef.current = createIceRestartController({
+      onAttempt: (attempt) =>
+        enqueueNegotiation(async () => {
+          if (peerRef.current !== peer || isPeerClosed(peer)) {
+            return;
+          }
+          if (peer.signalingState !== 'stable') {
+            throw new Error('La negociación todavía no está estable.');
+          }
+
+          const attemptId = `ice-${++restartSequenceRef.current}`;
+          diagnosticContextRef.current = {
+            role,
+            sessionId,
+            attemptId,
+          };
+          logRtc(
+            'ice-restart-started',
+            {
+              attempt,
+              iceConnectionState: peer.iceConnectionState,
+            },
+            diagnosticContextRef.current,
+          );
+          peer.restartIce();
+          const offer = await peer.createOffer({ iceRestart: true });
+          if (peerRef.current !== peer || isPeerClosed(peer)) {
+            return;
+          }
+          await peer.setLocalDescription(offer);
+          if (
+            peerRef.current === peer &&
+            peer.localDescription?.sdp &&
+            !isPeerClosed(peer)
+          ) {
+            await sendOffer(peer.localDescription.sdp);
+          }
+        }),
+      onAttemptError: (error, attempt) => {
+        logRtc(
+          'ice-restart-failed',
+          { attempt, message: getErrorMessage(error) },
+          diagnosticContextRef.current,
+        );
+        onError(
+          `No se pudo reiniciar la conexión WebRTC. ${getErrorMessage(error)}`,
+        );
+      },
+      onExhausted: () => {
+        setIsIceRestartExhausted(true);
+        logRtc(
+          'ice-restart-exhausted',
+          { attempts: 3 },
+          diagnosticContextRef.current,
+        );
+      },
+      onRecovered: () => setIsIceRestartExhausted(false),
+    });
 
     peerRef.current = peer;
     setConnectionState(peer.connectionState);
     return peer;
   }, [
-    appointmentId,
     attachDataChannel,
+    enqueueNegotiation,
     iceServers,
     localStream,
     onError,
+    role,
     sendIceCandidate,
+    sendOffer,
+    sessionId,
   ]);
 
   const processOffer = useCallback(
     async (peer: RTCPeerConnection, sdp: string) => {
-      await peer.setRemoteDescription({ type: 'offer', sdp });
-      await flushPendingIceCandidates(peer);
-      const answer = await peer.createAnswer();
-      await peer.setLocalDescription(answer);
-      if (peer.localDescription?.sdp) {
-        await sendAnswer(peer.localDescription.sdp);
+      if (peerRef.current !== peer || isPeerClosed(peer)) {
+        return;
       }
-    },
-    [appointmentId, flushPendingIceCandidates, sendAnswer],
-  );
-
-  const start = useCallback(
-    async (shouldCreateOffer: boolean) => {
-      const peer = peerRef.current ?? createPeerConnection();
-      isOffererRef.current = shouldCreateOffer;
-      if (shouldCreateOffer && !dataChannelRef.current) {
-        attachDataChannel(peer.createDataChannel('psylink-media-state'));
-      }
-
-      if (peer.signalingState !== 'stable' && peer.remoteDescription) {
+      await applyRemoteDescription(peer, { type: 'offer', sdp });
+      if (peerRef.current !== peer || isPeerClosed(peer)) {
         return;
       }
 
-      const pendingOffers = pendingOffersRef.current.splice(0);
-      if (pendingOffers.length > 0) {
-        await processOffer(peer, pendingOffers[0]);
-      } else if (shouldCreateOffer && !peer.localDescription) {
-        const offer = await peer.createOffer();
-        await peer.setLocalDescription(offer);
-        if (offer.sdp) {
-          await sendOffer(offer.sdp);
-        }
+      const answer = await peer.createAnswer();
+      if (peerRef.current !== peer || isPeerClosed(peer)) {
+        return;
       }
-
-      const pendingAnswers = pendingAnswersRef.current.splice(0);
-      for (const sdp of pendingAnswers) {
-        await peer.setRemoteDescription({ type: 'answer', sdp });
-        await flushPendingIceCandidates(peer);
+      await peer.setLocalDescription(answer);
+      if (peerRef.current === peer && peer.localDescription?.sdp) {
+        await sendAnswer(peer.localDescription.sdp);
       }
     },
+    [applyRemoteDescription, sendAnswer],
+  );
+
+  const start = useCallback(
+    (shouldCreateOffer: boolean) =>
+      enqueueNegotiation(async () => {
+        const peer = peerRef.current ?? createPeerConnection();
+        isOffererRef.current = shouldCreateOffer;
+        if (shouldCreateOffer && !dataChannelRef.current) {
+          attachDataChannel(peer.createDataChannel('psylink-media-state'));
+        }
+
+        if (peer.signalingState !== 'stable' && peer.remoteDescription) {
+          return;
+        }
+
+        const hadPendingOffers = pendingOffersRef.current.length > 0;
+        while (pendingOffersRef.current.length > 0) {
+          const sdp = pendingOffersRef.current[0];
+          await processOffer(peer, sdp);
+          pendingOffersRef.current.shift();
+        }
+        if (
+          !hadPendingOffers &&
+          shouldCreateOffer &&
+          !peer.localDescription &&
+          peerRef.current === peer
+        ) {
+          const offer = await peer.createOffer();
+          if (peerRef.current !== peer || isPeerClosed(peer)) {
+            return;
+          }
+          await peer.setLocalDescription(offer);
+          if (peerRef.current === peer && offer.sdp) {
+            await sendOffer(offer.sdp);
+          }
+        }
+
+        while (pendingAnswersRef.current.length > 0) {
+          const sdp = pendingAnswersRef.current[0];
+          await applyRemoteDescription(peer, { type: 'answer', sdp });
+          pendingAnswersRef.current.shift();
+        }
+      }),
     [
-      appointmentId,
+      applyRemoteDescription,
       attachDataChannel,
       createPeerConnection,
-      flushPendingIceCandidates,
+      enqueueNegotiation,
       processOffer,
       sendOffer,
     ],
   );
 
   const handleOffer = useCallback(
-    async (sdp: string) => {
+    (sdp: string) => {
       const peer = peerRef.current;
       if (!peer) {
+        if (pendingOffersRef.current.length >= maximumQueuedOffers) {
+          return Promise.reject(
+            new Error('Se alcanzó el límite de ofertas pendientes.'),
+          );
+        }
         pendingOffersRef.current.push(sdp);
-        return;
+        return Promise.resolve();
       }
 
-      await processOffer(peer, sdp);
+      return enqueueNegotiation(() => processOffer(peer, sdp));
     },
-    [processOffer],
+    [enqueueNegotiation, processOffer],
   );
 
   const handleAnswer = useCallback(
-    async (sdp: string) => {
+    (sdp: string) => {
       const peer = peerRef.current;
       if (!peer) {
+        if (pendingAnswersRef.current.length >= maximumQueuedAnswers) {
+          return Promise.reject(
+            new Error('Se alcanzó el límite de respuestas pendientes.'),
+          );
+        }
         pendingAnswersRef.current.push(sdp);
-        return;
+        return Promise.resolve();
       }
 
-      await peer.setRemoteDescription({ type: 'answer', sdp });
-      await flushPendingIceCandidates(peer);
+      return enqueueNegotiation(async () => {
+        if (peerRef.current === peer && !isPeerClosed(peer)) {
+          await applyRemoteDescription(peer, { type: 'answer', sdp });
+        }
+      });
     },
-    [flushPendingIceCandidates],
+    [applyRemoteDescription, enqueueNegotiation],
   );
 
   const handleIceCandidate = useCallback(
@@ -276,22 +534,37 @@ export function useWebRtcPeer({
       candidate: string,
       sdpMid: string | null,
       sdpMLineIndex: number | null,
+      usernameFragment: string | null,
     ) => {
       const iceCandidate: RTCIceCandidateInit = {
         candidate,
         sdpMid,
         sdpMLineIndex,
+        usernameFragment: usernameFragment ?? undefined,
       };
       const peer = peerRef.current;
-      if (!peer?.remoteDescription) {
-        pendingIceCandidatesRef.current.push(iceCandidate);
+      if (
+        !peer?.remoteDescription?.sdp ||
+        shouldQueueIceCandidate(
+          iceCandidate,
+          peer.remoteDescription.sdp,
+          remoteDescriptionUpdatingRef.current,
+        )
+      ) {
+        enqueueIceCandidate(iceCandidate);
         return;
       }
 
       await peer.addIceCandidate(new RTCIceCandidate(iceCandidate));
     },
-    [],
+    [enqueueIceCandidate],
   );
+
+  const retryIce = useCallback(() => {
+    if (isOffererRef.current) {
+      iceRestartControllerRef.current?.retryNow();
+    }
+  }, []);
 
   const close = useCallback(() => {
     const channel = dataChannelRef.current;
@@ -303,16 +576,22 @@ export function useWebRtcPeer({
       dataChannelRef.current = null;
     }
 
+    iceRestartControllerRef.current?.cancel();
+    iceRestartControllerRef.current = null;
+
     const peer = peerRef.current;
     if (peer) {
       peer.ontrack = null;
       peer.onicecandidate = null;
       peer.onconnectionstatechange = null;
       peer.oniceconnectionstatechange = null;
+      peer.onnegotiationneeded = null;
       peer.ondatachannel = null;
       peer.close();
       peerRef.current = null;
     }
+    diagnosticsCleanupRef.current?.();
+    diagnosticsCleanupRef.current = null;
 
     remoteStreamRef.current?.getTracks().forEach((track) => track.stop());
     remoteStreamRef.current = null;
@@ -323,6 +602,7 @@ export function useWebRtcPeer({
     setRemoteStream(null);
     setRemoteMediaState(null);
     setConnectionState('closed');
+    setIsIceRestartExhausted(false);
   }, []);
 
   useEffect(() => {
@@ -395,10 +675,12 @@ export function useWebRtcPeer({
     remoteStream,
     remoteMediaState,
     connectionState,
+    isIceRestartExhausted,
     start,
     handleOffer,
     handleAnswer,
     handleIceCandidate,
+    retryIce,
     close,
   };
 }
@@ -410,6 +692,14 @@ function isRemoteMediaState(value: unknown): value is RemoteMediaState {
     typeof (value as Record<string, unknown>).audioEnabled === 'boolean' &&
     typeof (value as Record<string, unknown>).videoEnabled === 'boolean'
   );
+}
+
+function isPeerClosed(peer: RTCPeerConnection): boolean {
+  return peer.signalingState === 'closed';
+}
+
+function isPeerStable(peer: RTCPeerConnection): boolean {
+  return peer.signalingState === 'stable';
 }
 
 function getErrorMessage(error: unknown): string {

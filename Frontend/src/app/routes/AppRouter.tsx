@@ -179,7 +179,7 @@ export function AppRouter() {
       <Route
         path="/schedules"
         element={
-          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
+          <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PSYCHOLOGIST']}>
             <SchedulesPage />
           </ProtectedRoute>
         }

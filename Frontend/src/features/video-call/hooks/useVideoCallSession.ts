@@ -12,6 +12,11 @@ import { useLocalMedia } from './useLocalMedia';
 import { useVideoCallHub } from './useVideoCallHub';
 import type { VideoCallHubHandlers } from './useVideoCallHub';
 import { useWebRtcPeer } from './useWebRtcPeer';
+import {
+  createRtcDiagnosticId,
+  logRtc,
+  setRtcLogContext,
+} from '../services/rtcDiagnostics';
 
 export function useVideoCallSession(appointmentId: string | undefined) {
   const [context, setContext] = useState<VideoCallContext | null>(null);
@@ -26,6 +31,7 @@ export function useVideoCallSession(appointmentId: string | undefined) {
   const [callStartedAt, setCallStartedAt] = useState<number | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const media = useLocalMedia(context !== null);
+  const diagnosticSessionIdRef = useRef(createRtcDiagnosticId('session'));
   const hasEnteredWaitingRoomRef = useRef(false);
   const hubRef = useRef<ReturnType<typeof useVideoCallHub> | null>(null);
   const peerRef = useRef<ReturnType<typeof useWebRtcPeer> | null>(null);
@@ -39,6 +45,12 @@ export function useVideoCallSession(appointmentId: string | undefined) {
 
     const controller = new AbortController();
     peerRef.current?.close();
+    diagnosticSessionIdRef.current = createRtcDiagnosticId('session');
+    setRtcLogContext({
+      role: 'unknown',
+      sessionId: diagnosticSessionIdRef.current,
+      attemptId: 'signal',
+    });
     hasEnteredWaitingRoomRef.current = false;
     setIsJoined(false);
     setStage('preview');
@@ -52,6 +64,11 @@ export function useVideoCallSession(appointmentId: string | undefined) {
 
     getVideoCallContext(appointmentId, controller.signal)
       .then((response) => {
+        setRtcLogContext({
+          role: response.currentUserRole,
+          sessionId: diagnosticSessionIdRef.current,
+          attemptId: 'signal',
+        });
         setContext(response);
         setIsLoadingContext(false);
       })
@@ -85,10 +102,16 @@ export function useVideoCallSession(appointmentId: string | undefined) {
       candidate: string,
       sdpMid: string | null,
       sdpMLineIndex: number | null,
+      usernameFragment: string | null,
     ) => {
       const hub = hubRef.current;
       return hub
-        ? hub.sendIceCandidate(candidate, sdpMid, sdpMLineIndex)
+        ? hub.sendIceCandidate(
+            candidate,
+            sdpMid,
+            sdpMLineIndex,
+            usernameFragment,
+          )
         : Promise.reject(
             new Error('La conexión de señalización no está disponible.'),
           );
@@ -100,7 +123,8 @@ export function useVideoCallSession(appointmentId: string | undefined) {
   }, []);
 
   const peer = useWebRtcPeer({
-    appointmentId: appointmentId ?? '',
+    role: context?.currentUserRole ?? 'unknown',
+    sessionId: diagnosticSessionIdRef.current,
     iceServers: context?.iceServers ?? [],
     localStream: media.stream,
     audioEnabled: media.audioEnabled,
@@ -114,6 +138,7 @@ export function useVideoCallSession(appointmentId: string | undefined) {
 
   const handleWaitingRoomStatus = useCallback(
     (event: WaitingRoomStatusEvent) => {
+      logRtc('signal-waiting-room-status', { status: event.status });
       hasEnteredWaitingRoomRef.current = true;
       setWaitingStatus(event);
       setStage('waiting');
@@ -124,6 +149,9 @@ export function useVideoCallSession(appointmentId: string | undefined) {
 
   const handleCallReadyToStart = useCallback(
     async (event: CallReadyToStartEvent) => {
+      logRtc('signal-call-ready', {
+        shouldCreateOffer: event.shouldCreateOffer,
+      });
       hasEnteredWaitingRoomRef.current = true;
       setRemoteParticipant(event.peer);
       setCallStartedAt((current) => current ?? Date.now());
@@ -141,12 +169,14 @@ export function useVideoCallSession(appointmentId: string | undefined) {
   );
 
   const handleReceiveOffer = useCallback((sdp: string) => {
+    logRtc('signal-offer-received', { sdpLength: sdp.length });
     void peerRef.current?.handleOffer(sdp).catch((error: unknown) => {
       setSessionError(getErrorMessage(error));
     });
   }, []);
 
   const handleReceiveAnswer = useCallback((sdp: string) => {
+    logRtc('signal-answer-received', { sdpLength: sdp.length });
     void peerRef.current?.handleAnswer(sdp).catch((error: unknown) => {
       setSessionError(getErrorMessage(error));
     });
@@ -157,9 +187,19 @@ export function useVideoCallSession(appointmentId: string | undefined) {
       candidate: string,
       sdpMid: string | null,
       sdpMLineIndex: number | null,
+      usernameFragment: string | null,
     ) => {
+      logRtc('signal-ice-candidate-received', {
+        sdpMid,
+        sdpMLineIndex,
+      });
       void peerRef.current
-        ?.handleIceCandidate(candidate, sdpMid, sdpMLineIndex)
+        ?.handleIceCandidate(
+          candidate,
+          sdpMid,
+          sdpMLineIndex,
+          usernameFragment,
+        )
         .catch((error: unknown) => {
           setSessionError(getErrorMessage(error));
         });
@@ -167,7 +207,21 @@ export function useVideoCallSession(appointmentId: string | undefined) {
     [],
   );
 
-  const handlePeerLeft = useCallback((_event: PeerLeftEvent) => {
+  const handleRequestIceRestart = useCallback(() => {
+    logRtc('signal-ice-restart-requested');
+    if (context?.currentUserRole !== 'Psychologist') {
+      setSessionError('El reinicio ICE solo puede iniciarlo el psicólogo.');
+      return;
+    }
+    if (!peerRef.current) {
+      setSessionError('No hay una conexión WebRTC activa para reiniciar.');
+      return;
+    }
+    peerRef.current.retryIce();
+  }, [context?.currentUserRole]);
+
+  const handlePeerLeft = useCallback((event: PeerLeftEvent) => {
+    logRtc('signal-peer-left', { role: event.role });
     peerRef.current?.close();
     setStage('peer-left');
     setSessionError(null);
@@ -183,6 +237,7 @@ export function useVideoCallSession(appointmentId: string | undefined) {
     onReceiveOffer: handleReceiveOffer,
     onReceiveAnswer: handleReceiveAnswer,
     onReceiveIceCandidate: handleReceiveIceCandidate,
+    onRequestIceRestart: handleRequestIceRestart,
     onPeerLeft: handlePeerLeft,
     onError: handleHubError,
   };
@@ -209,6 +264,26 @@ export function useVideoCallSession(appointmentId: string | undefined) {
     void hub.retry();
   }, [hub]);
 
+  const retryIce = useCallback(async () => {
+    setSessionError(null);
+    if (context?.currentUserRole === 'Psychologist') {
+      peerRef.current?.retryIce();
+      return;
+    }
+
+    try {
+      const currentHub = hubRef.current;
+      if (!currentHub) {
+        throw new Error('La conexión de señalización no está disponible.');
+      }
+      await currentHub.requestIceRestart();
+    } catch (error) {
+      setSessionError(
+        `No se pudo solicitar el reinicio de la conexión. ${getErrorMessage(error)}`,
+      );
+    }
+  }, [context?.currentUserRole]);
+
   const finish = useCallback(async () => {
     if (!appointmentId) {
       return false;
@@ -226,7 +301,7 @@ export function useVideoCallSession(appointmentId: string | undefined) {
       );
     }
 
-    if (!hasEnteredWaitingRoomRef.current) {
+    if (callStartedAt === null) {
       setStage('ended');
       setIsJoined(false);
       return true;
@@ -245,7 +320,7 @@ export function useVideoCallSession(appointmentId: string | undefined) {
       setIsJoined(false);
       return false;
     }
-  }, [appointmentId, hub, media, peer]);
+  }, [appointmentId, callStartedAt, hub, media, peer]);
 
   useEffect(() => {
     if (stage !== 'active' || !appointmentId) {
@@ -269,6 +344,37 @@ export function useVideoCallSession(appointmentId: string | undefined) {
     return () => window.clearInterval(intervalId);
   }, [appointmentId, stage]);
 
+  useEffect(() => {
+    if (stage !== 'active' || !context) {
+      return;
+    }
+    const appointmentIdForCall = appointmentId;
+    if (!appointmentIdForCall) {
+      return;
+    }
+
+    const scheduledEnd = Date.parse(context.scheduledEndUtc);
+    const finishAtExpiry = () => {
+      if (!Number.isFinite(scheduledEnd) || Date.now() < scheduledEnd) {
+        return;
+      }
+
+      peer.close();
+      media.stop();
+      void hub.leaveRoom().catch(() => undefined);
+      void endVideoCall(appointmentIdForCall).then(() => {
+        setStage('ended');
+        setIsJoined(false);
+      }).catch((error: unknown) => {
+        setSessionError(getErrorMessage(error));
+      });
+    };
+
+    const remainingMilliseconds = Math.max(0, scheduledEnd - Date.now());
+    const timeoutId = window.setTimeout(finishAtExpiry, remainingMilliseconds);
+    return () => window.clearTimeout(timeoutId);
+  }, [appointmentId, context, hub, media, peer, stage]);
+
   return {
     context,
     contextError,
@@ -280,12 +386,14 @@ export function useVideoCallSession(appointmentId: string | undefined) {
     remoteStream: peer.remoteStream,
     remoteMediaState: peer.remoteMediaState,
     peerConnectionState: peer.connectionState,
+    isIceRestartExhausted: peer.isIceRestartExhausted,
     hubConnectionState: hub.connectionState,
     hubError: hub.error,
     sessionError,
     callStartedAt,
     join,
     retryConnection,
+    retryIce,
     finish,
   };
 }

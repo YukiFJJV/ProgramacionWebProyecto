@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import { UpcomingAppointmentsPanel } from '../../appointments/components';
 import {
@@ -18,6 +18,7 @@ export function PsychologistProfilePage({
   currentUser = false,
 }: PsychologistProfilePageProps) {
   const { psychologistId } = useParams();
+  const navigate = useNavigate();
   const { role, user } = useAuth();
   const profileId = currentUser ? undefined : psychologistId;
   const profile = usePsychologistProfile(profileId);
@@ -156,6 +157,26 @@ export function PsychologistProfilePage({
           error={scheduleState.error}
           isLoading={scheduleState.isLoading}
           schedules={scheduleState.data}
+          onEdit={canManageSchedule
+            ? (schedule) => {
+                const weekDayNames: Record<string, string> = {
+                  MONDAY: 'Monday',
+                  TUESDAY: 'Tuesday',
+                  WEDNESDAY: 'Wednesday',
+                  THURSDAY: 'Thursday',
+                  FRIDAY: 'Friday',
+                  SATURDAY: 'Saturday',
+                  SUNDAY: 'Sunday',
+                };
+                const params = new URLSearchParams({
+                  scheduleId: schedule.scheduleId,
+                  weekDay: weekDayNames[schedule.weekDay] ?? 'Monday',
+                  startsAt: schedule.startsAt,
+                  endsAt: schedule.endsAt,
+                });
+                navigate(`/schedules?${params.toString()}`);
+              }
+            : undefined}
         />
         {appointmentsRole && (
           <UpcomingAppointmentsPanel

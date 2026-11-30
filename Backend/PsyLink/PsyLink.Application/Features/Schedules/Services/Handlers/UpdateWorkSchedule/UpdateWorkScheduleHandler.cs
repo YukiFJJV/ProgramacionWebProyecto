@@ -11,6 +11,7 @@ namespace PsyLink.Application.Features.Schedules.Services.Handlers.UpdateWorkSch
 
 public sealed class UpdateWorkScheduleHandler(
     IWorkScheduleRepository workScheduleRepository,
+    IPsychologistRepository psychologistRepository,
     ICurrentUserService currentUser)
     : IRequestHandler<UpdateWorkScheduleCommand, ScheduleResponseDto>
 {
@@ -18,13 +19,47 @@ public sealed class UpdateWorkScheduleHandler(
         UpdateWorkScheduleCommand request,
         CancellationToken cancellationToken)
     {
-        var tenantScope = AdminTenantScope.Resolve(currentUser);
+        Guid tenantScope;
+        if (currentUser.RoleName is RoleNames.Admin or RoleNames.SuperAdmin)
+        {
+            tenantScope = AdminTenantScope.Resolve(currentUser)
+                ?? throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                    "El token administrativo no contiene una empresa autorizada.");
+        }
+        else if (currentUser.RoleName == RoleNames.Psychologist &&
+                 currentUser.UserId != Guid.Empty &&
+                 currentUser.TenantId is Guid psychologistTenant &&
+                 psychologistTenant != Guid.Empty)
+        {
+            tenantScope = psychologistTenant;
+        }
+        else
+        {
+            throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                "La operación requiere el rol ADMIN, SUPER_ADMIN o PSYCHOLOGIST.");
+        }
+
         var schedule = await workScheduleRepository.GetByIdForTenantAsync(
                 request.ScheduleId,
                 tenantScope,
                 cancellationToken)
             ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el horario {request.ScheduleId}.");
         var tenantId = schedule.TenantId;
+
+        if (currentUser.RoleName == RoleNames.Psychologist)
+        {
+            var ownPsychologist = await psychologistRepository.GetByUserIdForTenantAsync(
+                    currentUser.UserId,
+                    tenantId,
+                    cancellationToken)
+                ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException(
+                    "No se encontró el perfil de psicólogo autenticado.");
+            if (schedule.PsychologistId != ownPsychologist.PsychologistId)
+            {
+                throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
+                    "Un psicólogo solo puede editar sus propios horarios.");
+            }
+        }
 
         var overlapping = await workScheduleRepository.GetOverlappingAsync(
             schedule.PsychologistId,

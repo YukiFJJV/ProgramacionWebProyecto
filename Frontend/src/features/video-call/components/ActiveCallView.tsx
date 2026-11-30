@@ -16,11 +16,13 @@ interface ActiveCallViewProps {
   remoteMediaState: RemoteMediaState | null;
   localMedia: UseLocalMediaResult;
   connectionState: VideoCallConnectionState;
+  isIceRestartExhausted: boolean;
   callStartedAt: number | null;
   isEnding: boolean;
   error: string | null;
   onToggleAudio: () => void;
   onToggleVideo: () => void;
+  onRetryIce: () => void;
   onEnd: () => void;
 }
 
@@ -31,11 +33,13 @@ export function ActiveCallView({
   remoteMediaState,
   localMedia,
   connectionState,
+  isIceRestartExhausted,
   callStartedAt,
   isEnding,
   error,
   onToggleAudio,
   onToggleVideo,
+  onRetryIce,
   onEnd,
 }: ActiveCallViewProps) {
   const localParticipant =
@@ -90,6 +94,17 @@ export function ActiveCallView({
           >
             {error}
           </p>
+        )}
+
+        {(connectionState !== 'connected' || isIceRestartExhausted) && (
+          <button
+            className="min-h-11 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-70"
+            disabled={isEnding}
+            onClick={onRetryIce}
+            type="button"
+          >
+            Reintentar conexión
+          </button>
         )}
 
         <CallControlBar

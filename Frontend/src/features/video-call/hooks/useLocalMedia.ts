@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { logRtc } from '../services/rtcDiagnostics';
 
 export interface UseLocalMediaResult {
   stream: MediaStream | null;
@@ -37,6 +38,14 @@ export function useLocalMedia(enabled = true): UseLocalMediaResult {
   const publishStream = useCallback((nextStream: MediaStream | null) => {
     streamRef.current = nextStream;
     setStream(nextStream);
+    logRtc('local-media-tracks', {
+      tracks: nextStream?.getTracks().map((track) => ({
+        kind: track.kind,
+        readyState: track.readyState,
+        enabled: track.enabled,
+        muted: track.muted,
+      })) ?? [],
+    });
   }, []);
 
   const refreshDevices = useCallback(async () => {

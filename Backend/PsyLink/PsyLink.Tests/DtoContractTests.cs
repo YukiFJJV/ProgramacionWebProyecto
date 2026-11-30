@@ -11,6 +11,9 @@ using PsyLink.Application.Features.PatientRecords.DTOs;
 using PsyLink.Application.Features.Schedules.DTOs;
 using PsyLink.Application.Features.Schedules.Services.Commands;
 using PsyLink.Application.Features.Schedules.Validators;
+using PsyLink.Application.Features.Psychologists.DTOs;
+using PsyLink.Application.Features.Psychologists.Services.Queries;
+using PsyLink.Application.Features.Psychologists.Validators;
 
 namespace PsyLink.Tests;
 
@@ -161,6 +164,30 @@ public class DtoContractTests
 
         var command = new CreateWorkScheduleCommand(Guid.NewGuid(), schedule);
         var validation = new CreateWorkScheduleValidator().Validate(command);
+
+        Assert.True(
+            validation.IsValid,
+            string.Join("; ", validation.Errors.Select(error => error.ErrorMessage)));
+    }
+
+    [Fact]
+    public void AvailabilityAllowsCurrentLocalDateInTegucigalpa()
+    {
+        var timezone = TimeZoneInfo.FindSystemTimeZoneById("America/Tegucigalpa");
+        var localToday = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timezone).DateTime);
+        var query = new GetPsychologistAvailabilityQuery(
+            Guid.NewGuid(),
+            new AvailabilityQueryDto
+            {
+                DateFrom = localToday,
+                DateTo = localToday,
+                DurationMinutes = 60,
+                Timezone = "America/Tegucigalpa"
+            });
+
+        var validation = new GetPsychologistAvailabilityValidator(TimeProvider.System)
+            .Validate(query);
 
         Assert.True(
             validation.IsValid,

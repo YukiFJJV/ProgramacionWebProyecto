@@ -29,12 +29,12 @@ export function useAppointmentCallWindow(appointment: AppointmentResponseDto) {
 
   const confirmed = appointment.status === 'Confirmed';
   const canJoin =
-    confirmed && now >= callWindow.opensAt && now <= callWindow.closesAt;
+    confirmed && now >= callWindow.opensAt && now < callWindow.closesAt;
   const reason = !confirmed
     ? 'Disponible cuando la cita sea confirmada.'
     : now < callWindow.opensAt
       ? 'Disponible 15 minutos antes de la cita.'
-      : now > callWindow.closesAt
+      : now >= callWindow.closesAt
         ? 'La ventana de la llamada terminó.'
         : null;
 

@@ -7,17 +7,68 @@ services:
       - path: ./.env.docker
         format: raw
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
-    ports:
-      - "127.0.0.1:5220:8080"
+    expose:
+      - "8080"
 
   frontend:
     build:
       context: ./Frontend
       args:
-        VITE_API_BASE_URL: http://localhost:5220
+        VITE_API_BASE_URL: /api
+        VITE_RTC_DEBUG: "true"
+        VITE_RTC_FORCE_RELAY: "false"
     ports:
-      - "127.0.0.1:5173:80"
+      - "127.0.0.1:3000:80"
     depends_on:
       - api
+
+  coturn:
+    image: coturn/coturn:4.6.3
+    restart: unless-stopped
+    env_file:
+      - path: ./.env.turn.docker
+        format: raw
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        secret="$$(cat /run/secrets/coturn_static_secret)"
+        test -n "$$secret"
+        test -n "$$TURN_PUBLIC_IP"
+        relay_ip="$$(hostname -i | awk '{print $$1}')"
+        config_file="/tmp/turnserver.conf"
+        {
+          printf 'listening-port=3478\n'
+          printf 'listening-ip=%s\n' "$$relay_ip"
+          printf 'relay-ip=%s\n' "$$relay_ip"
+          printf 'min-port=49160\nmax-port=49200\n'
+          printf 'realm=psylink.local\n'
+          printf 'fingerprint\nuse-auth-secret\n'
+          printf 'static-auth-secret=%s\n' "$$secret"
+          printf 'external-ip=%s/%s\n' "$$TURN_PUBLIC_IP" "$$relay_ip"
+          printf 'no-cli\nno-multicast-peers\n'
+          printf 'no-rfc5780\npidfile=/var/tmp/turnserver.pid\n'
+          printf 'denied-peer-ip=127.0.0.0-127.255.255.255\n'
+          if [ -f /run/coturn-certs/fullchain.pem ] && [ -f /run/coturn-certs/privkey.pem ]; then
+            printf 'tls-listening-port=5349\n'
+            printf 'cert=/run/coturn-certs/fullchain.pem\n'
+            printf 'pkey=/run/coturn-certs/privkey.pem\n'
+          else
+            printf 'no-tls\nno-dtls\n'
+          fi
+        } > "$$config_file"
+        unset secret
+        exec turnserver -c "$$config_file" --log-file=stdout
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49200:49160-49200/udp"
+    secrets:
+      - coturn_static_secret
+    volumes:
+      - ./.secrets/coturn-certs:/run/coturn-certs:ro
+
+secrets:
+  coturn_static_secret:
+    file: ./.secrets/coturn_static_secret

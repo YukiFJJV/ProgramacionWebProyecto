@@ -38,6 +38,7 @@ export function createVideoCallHubClient() {
       candidate: string,
       sdpMid: string | null,
       sdpMLineIndex: number | null,
+      usernameFragment: string | null,
     ) =>
       connection.invoke<void>(
         'SendIceCandidate',
@@ -45,6 +46,9 @@ export function createVideoCallHubClient() {
         candidate,
         sdpMid,
         sdpMLineIndex,
+        usernameFragment,
       ),
+    requestIceRestart: (appointmentId: string) =>
+      connection.invoke<void>('RequestIceRestart', appointmentId),
   };
 }

@@ -115,9 +115,11 @@ export function VideoCallPage() {
         )}
         context={session.context}
         error={session.sessionError ?? session.media.error}
+        isIceRestartExhausted={session.isIceRestartExhausted}
         isEnding={isFinishing}
         localMedia={session.media}
         onEnd={() => void finishAndShowResult()}
+        onRetryIce={() => void session.retryIce()}
         onToggleAudio={() => void session.media.toggleAudio()}
         onToggleVideo={() => void session.media.toggleVideo()}
         remoteMediaState={session.remoteMediaState}

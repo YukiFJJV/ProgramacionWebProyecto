@@ -12,6 +12,10 @@ import { ScheduleSummary } from './ScheduleSummary';
 interface ScheduleUpdateFormProps {
   error: string | null;
   isLoading: boolean;
+  initialScheduleId?: string;
+  initialWeekDay?: string;
+  initialStartsAt?: string;
+  initialEndsAt?: string;
   onSubmit: (
     scheduleId: string,
     request: ScheduleRequestDto,
@@ -37,12 +41,21 @@ function isScheduleWeekDay(value: string): value is ScheduleWeekDay {
 export function ScheduleUpdateForm({
   error,
   isLoading,
+  initialScheduleId = '',
+  initialWeekDay = '',
+  initialStartsAt = '',
+  initialEndsAt = '',
   onSubmit,
 }: ScheduleUpdateFormProps) {
-  const [scheduleId, setScheduleId] = useState('');
-  const [weekDay, setWeekDay] = useState<ScheduleWeekDay>('Monday');
-  const [startsAt, setStartsAt] = useState('09:00');
-  const [endsAt, setEndsAt] = useState('10:00');
+  const normalizedInitialWeekDay = weekdays.find(
+    (weekday) => weekday.value === initialWeekDay,
+  )?.value;
+  const [scheduleId, setScheduleId] = useState(initialScheduleId);
+  const [weekDay, setWeekDay] = useState<ScheduleWeekDay>(
+    normalizedInitialWeekDay ?? 'Monday',
+  );
+  const [startsAt, setStartsAt] = useState(initialStartsAt.slice(0, 5) || '09:00');
+  const [endsAt, setEndsAt] = useState(initialEndsAt.slice(0, 5) || '10:00');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [updatedSchedule, setUpdatedSchedule] =
     useState<ScheduleResponseDto | null>(null);

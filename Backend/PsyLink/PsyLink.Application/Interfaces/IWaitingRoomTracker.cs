@@ -47,4 +47,5 @@ public sealed record WaitingRoomRemoval(
     Guid AppointmentId,
     VideoCallParticipantRole Role,
     Guid UserId,
-    WaitingRoomPeer? Peer);
+    WaitingRoomPeer? Peer,
+    bool ShouldCompleteSession = false);

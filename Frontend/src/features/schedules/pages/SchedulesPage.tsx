@@ -1,10 +1,16 @@
 import { Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { updateSchedule } from '../api/schedulesApi';
 import { ScheduleUpdateForm } from '../components';
 import { useScheduleMutation } from '../hooks/useScheduleMutation';
 
 export function SchedulesPage() {
   const { execute, error, isLoading } = useScheduleMutation(updateSchedule);
+  const [searchParams] = useSearchParams();
+  const initialScheduleId = searchParams.get('scheduleId') ?? '';
+  const initialWeekDay = searchParams.get('weekDay') ?? '';
+  const initialStartsAt = searchParams.get('startsAt') ?? '';
+  const initialEndsAt = searchParams.get('endsAt') ?? '';
 
   return (
     <main className="min-h-screen bg-background px-5 py-10 text-on-background">
@@ -27,6 +33,10 @@ export function SchedulesPage() {
           </p>
           <ScheduleUpdateForm
             error={error}
+            initialEndsAt={initialEndsAt}
+            initialScheduleId={initialScheduleId}
+            initialStartsAt={initialStartsAt}
+            initialWeekDay={initialWeekDay}
             isLoading={isLoading}
             onSubmit={execute}
           />

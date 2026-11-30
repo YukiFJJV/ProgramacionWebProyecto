@@ -197,6 +197,7 @@ public sealed class InMemoryWaitingRoomTracker : IWaitingRoomTracker
         if (room.Client?.ConnectionId == connectionId)
         {
             var departing = room.Client;
+            var wasCallStarted = room.IsCallStarted;
             room.Client = null;
             var peer = room.Psychologist;
             RetireIfEmpty(appointmentId, room);
@@ -204,12 +205,14 @@ public sealed class InMemoryWaitingRoomTracker : IWaitingRoomTracker
                 appointmentId,
                 VideoCallParticipantRole.Client,
                 departing.UserId,
-                peer);
+                peer,
+                wasCallStarted && peer is null);
         }
 
         if (room.Psychologist?.ConnectionId == connectionId)
         {
             var departing = room.Psychologist;
+            var wasCallStarted = room.IsCallStarted;
             room.Psychologist = null;
             var peer = room.Client;
             RetireIfEmpty(appointmentId, room);
@@ -217,7 +220,8 @@ public sealed class InMemoryWaitingRoomTracker : IWaitingRoomTracker
                 appointmentId,
                 VideoCallParticipantRole.Psychologist,
                 departing.UserId,
-                peer);
+                peer,
+                wasCallStarted && peer is null);
         }
 
         return null;

@@ -43,6 +43,9 @@ public sealed class VideoCallInfrastructureTests
             schedule.ScheduledStartUtc.AddMinutes(-15).AddTicks(-1)));
         Assert.True(policy.IsWithinJoinWindow(
             appointment,
+            schedule.ScheduledEndUtc.AddTicks(-1)));
+        Assert.False(policy.IsWithinJoinWindow(
+            appointment,
             schedule.ScheduledEndUtc));
         Assert.False(policy.IsWithinJoinWindow(
             appointment,
@@ -60,7 +63,12 @@ public sealed class VideoCallInfrastructureTests
             Options.Create(new WebRtcOptions
             {
                 StunUrls = ["stun:stun.example.test:3478"],
-                TurnUrls = ["turn:turn.example.test:3478?transport=udp"],
+                TurnUrls =
+                [
+                    "turn:turn.example.test:3478?transport=udp",
+                    "turn:turn.example.test:3478?transport=tcp",
+                    "turns:turn.example.test:5349?transport=tcp"
+                ],
                 TurnStaticSecret = turnSecret,
                 CredentialTtlSeconds = ttlSeconds
             }),
@@ -78,6 +86,13 @@ public sealed class VideoCallInfrastructureTests
                 Encoding.UTF8.GetBytes(expectedUsername)));
         Assert.Equal(expectedUsername, turnServer.Username);
         Assert.Equal(expectedCredential, turnServer.Credential);
+        Assert.Equal(
+            [
+                "turn:turn.example.test:3478?transport=udp",
+                "turn:turn.example.test:3478?transport=tcp",
+                "turns:turn.example.test:5349?transport=tcp"
+            ],
+            turnServer.Urls);
     }
 
     [Fact]
