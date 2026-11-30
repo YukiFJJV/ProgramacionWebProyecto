@@ -1,0 +1,14 @@
+# Paths are relative to the base directory (/Frontend) configured for this site.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# React Router uses client-side routing: serve index.html for unknown paths
+# so deep links and page refreshes don't 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
