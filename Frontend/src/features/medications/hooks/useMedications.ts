@@ -12,7 +12,7 @@ interface MedicationsState {
   isLoading: boolean;
 }
 
-export function useMedications(query: MedicationQueryDto) {
+export function useMedications(query: MedicationQueryDto, enabled = true) {
   const [state, setState] = useState<MedicationsState>({
     data: null,
     error: null,
@@ -25,6 +25,11 @@ export function useMedications(query: MedicationQueryDto) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setState({ data: null, error: null, isLoading: false });
+      return;
+    }
+
     const controller = new AbortController();
     setState((current) => ({ ...current, error: null, isLoading: true }));
 
@@ -46,7 +51,7 @@ export function useMedications(query: MedicationQueryDto) {
       });
 
     return () => controller.abort();
-  }, [query, reloadKey]);
+  }, [enabled, query, reloadKey]);
 
   return { ...state, reload };
 }

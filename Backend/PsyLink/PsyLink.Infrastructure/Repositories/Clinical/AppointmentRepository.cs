@@ -110,13 +110,19 @@ public sealed class AppointmentRepository : IAppointmentRepository
             Guid? psychologistId,
             DateOnly? dateFrom,
             DateOnly? dateTo,
+            TimeOnly? timeFrom,
+            TimeOnly? timeTo,
+            bool includeCancelled,
             int page,
             int pageSize,
             bool descending,
             CancellationToken cancellationToken = default)
     {
-        var query = DisplayQuery()
-            .Where(a => a.Status != AppointmentStatus.Cancelled);
+        var query = DisplayQuery();
+        if (!includeCancelled)
+        {
+            query = query.Where(a => a.Status != AppointmentStatus.Cancelled);
+        }
 
         if (tenantId.HasValue)
         {
@@ -147,16 +153,33 @@ public sealed class AppointmentRepository : IAppointmentRepository
                 a => a.DateAt <= dateTo.Value);
         }
 
+        if (timeFrom.HasValue)
+        {
+            query = query.Where(
+                a => a.StartsAt >= timeFrom.Value);
+        }
+
+        if (timeTo.HasValue)
+        {
+            query = query.Where(
+                a => a.StartsAt <= timeTo.Value);
+        }
+
         if (!string.IsNullOrWhiteSpace(patientSearch))
         {
-            var term = patientSearch.Trim().ToLower();
+            var terms = patientSearch.Trim()
+                .ToLower()
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-            query = query.Where(a =>
-                a.Patient != null &&
-                a.Patient.User != null &&
-                (a.Patient.User.FirstName.ToLower().Contains(term) ||
-                 a.Patient.User.LastName.ToLower().Contains(term) ||
-                 a.Patient.User.Email.ToLower().Contains(term)));
+            foreach (var term in terms)
+            {
+                query = query.Where(a =>
+                    a.Patient != null &&
+                    a.Patient.User != null &&
+                    (a.Patient.User.FirstName.ToLower().Contains(term) ||
+                     a.Patient.User.LastName.ToLower().Contains(term) ||
+                     a.Patient.User.Email.ToLower().Contains(term)));
+            }
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

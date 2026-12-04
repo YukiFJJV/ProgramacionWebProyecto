@@ -22,6 +22,10 @@ public sealed class GetPsychologistAppointmentsValidator : AbstractValidator<Get
             RuleFor(request => request.Filter.DateTo)
                 .GreaterThanOrEqualTo(request => request.Filter.DateFrom)
                 .When(request => request.Filter.DateFrom.HasValue && request.Filter.DateTo.HasValue);
+            RuleFor(request => request.Filter.TimeTo)
+                .GreaterThanOrEqualTo(request => request.Filter.TimeFrom)
+                .When(request => request.Filter.TimeFrom.HasValue && request.Filter.TimeTo.HasValue)
+                .WithMessage("La hora final debe ser igual o posterior a la inicial.");
             RuleFor(request => request.Filter.SortDirection)
                 .Must(direction => direction is not null &&
                     (direction.Equals("asc", StringComparison.OrdinalIgnoreCase) ||

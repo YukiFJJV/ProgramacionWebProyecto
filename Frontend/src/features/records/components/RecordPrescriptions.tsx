@@ -15,13 +15,12 @@ import type {
 import { RecordFeedback } from './RecordFeedback';
 import { prescriptionUpdateSchema } from '../schemas/prescription.schema';
 import { RecordField } from './RecordField';
+import { MedicationSearchSelect } from './MedicationSearchSelect';
 
 interface RecordPrescriptionsProps {
   onChanged: () => void;
   record: RecordDetailResponseDto;
 }
-
-const guidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 export function RecordPrescriptions({
   onChanged,
@@ -84,22 +83,16 @@ export function RecordPrescriptions({
       >
         <h3 className="font-semibold text-on-surface">Agregar prescripción</h3>
         <p className="mb-5 mt-1 text-sm text-on-surface-variant">
-          Ingresa el ID de un medicamento existente; no hay un catálogo expuesto
-          por este controlador.
+          Busca y selecciona el medicamento del catálogo.
         </p>
         <div className="space-y-5">
-          <RecordField htmlFor="record-medication-id" label="ID del medicamento">
-            <input
-              autoComplete="off"
-              className="w-full rounded-lg bg-surface-container-lowest px-4 py-3 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/20"
-              id="record-medication-id"
-              onChange={(event) => setMedicationId(event.target.value)}
-              pattern={guidPattern}
-              required
-              title="Ingresa un UUID válido."
-              value={medicationId}
-            />
-          </RecordField>
+          <MedicationSearchSelect
+            id="record-medication-search"
+            onSelect={(medication) =>
+              setMedicationId(medication?.medicationId ?? '')
+            }
+            selectedMedicationId={medicationId || null}
+          />
           <RecordField htmlFor="record-medication-dosage" label="Dosis e instrucciones">
             <textarea
               className="min-h-24 w-full rounded-lg bg-surface-container-lowest px-4 py-3 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -125,7 +118,7 @@ export function RecordPrescriptions({
           {create.error && <RecordFeedback>{create.error}</RecordFeedback>}
           <button
             className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={create.isLoading}
+            disabled={create.isLoading || !medicationId}
             type="submit"
           >
             {create.isLoading ? 'Guardando…' : 'Agregar prescripción'}
@@ -272,20 +265,14 @@ function PrescriptionItem({
           onSubmit={handleUpdate}
         >
           <h3 className="font-semibold text-on-surface">Actualizar prescripción</h3>
-          <RecordField
-            htmlFor={`prescription-medication-${prescription.prescriptionId}`}
-            label="ID del medicamento"
-          >
-            <input
-              autoComplete="off"
-              className="w-full rounded-lg bg-surface-container-lowest px-4 py-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20"
-              id={`prescription-medication-${prescription.prescriptionId}`}
-              onChange={(event) => setMedicationId(event.target.value)}
-              pattern={guidPattern}
-              title="Ingresa un UUID válido."
-              value={medicationId}
-            />
-          </RecordField>
+          <MedicationSearchSelect
+            id={`prescription-medication-${prescription.prescriptionId}`}
+            initialMedication={prescription.medication}
+            onSelect={(medication) =>
+              setMedicationId(medication?.medicationId ?? '')
+            }
+            selectedMedicationId={medicationId || null}
+          />
           <RecordField
             htmlFor={`prescription-dosage-${prescription.prescriptionId}`}
             label="Dosis e instrucciones"

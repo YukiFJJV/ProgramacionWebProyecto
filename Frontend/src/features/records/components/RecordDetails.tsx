@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useAuth } from '../../../shared/auth/AuthContext';
 import type { RecordDetailResponseDto } from '../types/records';
 import { RecordAppointmentsList } from './RecordAppointmentsList';
@@ -12,6 +13,7 @@ interface RecordDetailsProps {
 
 export function RecordDetails({ onChanged, record }: RecordDetailsProps) {
   const { role } = useAuth();
+  const [riskScore, setRiskScore] = useState(record.riskScore);
   const patientName = `${record.patient.user.firstName} ${record.patient.user.lastName}`.trim();
 
   return (
@@ -57,11 +59,11 @@ export function RecordDetails({ onChanged, record }: RecordDetailsProps) {
         </div>
         <div className="mt-6 rounded-xl bg-surface-container-low p-5">
           <p className="text-sm font-semibold text-on-surface">
-            Nivel de riesgo actual: {record.riskScore}
+            Nivel de riesgo actual: {riskScore}
           </p>
           <RecordRiskForm
-            key={record.riskScore}
-            onUpdated={onChanged}
+            key={`${record.recordId}-${record.riskScore}`}
+            onUpdated={setRiskScore}
             record={record}
           />
         </div>

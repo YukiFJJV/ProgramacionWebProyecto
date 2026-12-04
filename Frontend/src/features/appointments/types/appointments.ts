@@ -22,9 +22,32 @@ export interface AppointmentQueryDto {
   psychologistId?: string;
   dateFrom?: string;
   dateTo?: string;
+  timeFrom?: string;
+  timeTo?: string;
   page: number;
   pageSize: number;
   sortDirection: 'asc' | 'desc';
+}
+
+export interface AppointmentDetailResponseDto {
+  appointmentId: string;
+  patient: {
+    user: {
+      firstName: string;
+      lastName: string;
+    };
+  } | null;
+  psychologist: {
+    firstName: string;
+    lastName: string;
+    specialty?: {
+      specialtyName: string;
+    } | null;
+  } | null;
+  dateAt: string;
+  startsAt: string;
+  endsAt: string;
+  status: AppointmentStatus;
 }
 
 export interface PageResponseDto<T> {

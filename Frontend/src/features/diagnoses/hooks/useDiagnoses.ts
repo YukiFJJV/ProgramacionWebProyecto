@@ -12,7 +12,7 @@ interface DiagnosesState {
   isLoading: boolean;
 }
 
-export function useDiagnoses(query: DiagnosisQueryDto) {
+export function useDiagnoses(query: DiagnosisQueryDto, enabled = true) {
   const [state, setState] = useState<DiagnosesState>({
     data: null,
     error: null,
@@ -25,6 +25,11 @@ export function useDiagnoses(query: DiagnosisQueryDto) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setState({ data: null, error: null, isLoading: false });
+      return;
+    }
+
     const controller = new AbortController();
     setState((current) => ({ ...current, error: null, isLoading: true }));
 
@@ -46,7 +51,7 @@ export function useDiagnoses(query: DiagnosisQueryDto) {
       });
 
     return () => controller.abort();
-  }, [query, reloadKey]);
+  }, [enabled, query, reloadKey]);
 
   return { ...state, reload };
 }

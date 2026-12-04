@@ -13,6 +13,7 @@ export interface DiagnosisRequestDto {
 export interface DiagnosisResponseDto {
   diagnosisId: string;
   name: string;
+  description: string | null;
 }
 
 export interface DiagnosisDetailResponseDto {

@@ -5,6 +5,8 @@ import { AppointmentStatusAction } from './AppointmentStatusAction';
 interface AppointmentsListProps {
   page: PageResponseDto<AppointmentResponseDto>;
   selectedAppointmentId: string | null;
+  selectedDetailAppointmentId: string | null;
+  onViewDetails: (appointmentId: string) => void;
   onReschedule: (appointmentId: string) => void;
   onPageChange: (page: number) => void;
   onAppointmentUpdated: () => void;
@@ -24,6 +26,8 @@ function formatTime(value: string): string {
 export function AppointmentsList({
   page,
   selectedAppointmentId,
+  selectedDetailAppointmentId,
+  onViewDetails,
   onReschedule,
   onPageChange,
   onAppointmentUpdated,
@@ -65,6 +69,12 @@ export function AppointmentsList({
                     <h2 className="mt-2 font-editorial text-2xl tracking-tight text-on-surface">
                       {formatTime(appointment.startsAt)}–{formatTime(appointment.endsAt)}
                     </h2>
+                    <p className="mt-1 text-sm font-semibold text-on-surface-variant">
+                      {appointment.status === 'Pending' && 'Pendiente'}
+                      {appointment.status === 'Confirmed' && 'Confirmada'}
+                      {appointment.status === 'Cancelled' && 'Cancelada'}
+                      {appointment.status === 'Completed' && 'Completada'}
+                    </p>
                   </div>
                   {(role === 'PATIENT' || role === 'PSYCHOLOGIST') && (
                     <AppointmentStatusAction
@@ -98,6 +108,16 @@ export function AppointmentsList({
                 )}
               </div>
               <div className="flex shrink-0 flex-col gap-3 sm:items-end">
+                <button
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+                  aria-expanded={selectedDetailAppointmentId === appointment.appointmentId}
+                  onClick={() => onViewDetails(appointment.appointmentId)}
+                  type="button"
+                >
+                  {selectedDetailAppointmentId === appointment.appointmentId
+                    ? 'Cerrar detalle'
+                    : 'Ver detalle'}
+                </button>
                 {(role === 'PATIENT' ||
                   role === 'PSYCHOLOGIST' ||
                   role === 'ADMIN' ||

@@ -31,8 +31,8 @@ public interface IAppointmentRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns non-cancelled appointments within a tenant, filtered and paginated
-    /// with patient and psychologist display relationships loaded.
+    /// Returns appointments within a tenant, filtered and paginated with patient
+    /// and psychologist display relationships loaded.
     /// </summary>
     Task<(IReadOnlyList<Appointment> Items, int TotalCount)> GetByTenantWithPatientSearchAsync(
         Guid? tenantId,
@@ -41,6 +41,9 @@ public interface IAppointmentRepository
         Guid? psychologistId,
         DateOnly? dateFrom,
         DateOnly? dateTo,
+        TimeOnly? timeFrom,
+        TimeOnly? timeTo,
+        bool includeCancelled,
         int page,
         int pageSize,
         bool descending,

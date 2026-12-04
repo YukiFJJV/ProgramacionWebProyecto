@@ -3,6 +3,7 @@ import type {
   AppointmentAvailabilityDto,
   AppointmentAvailabilityQueryDto,
   AppointmentCreateRequestDto,
+  AppointmentDetailResponseDto,
   AppointmentPatientRecordContextDto,
   AppointmentPsychologistContextDto,
   AppointmentQueryDto,
@@ -36,8 +37,24 @@ export function getAppointments(
   if (query.dateTo) {
     searchParams.set('dateTo', query.dateTo);
   }
+  if (query.timeFrom) {
+    searchParams.set('timeFrom', query.timeFrom);
+  }
+  if (query.timeTo) {
+    searchParams.set('timeTo', query.timeTo);
+  }
 
   return apiRequest(`/appointments?${searchParams.toString()}`, { signal });
+}
+
+export function getAppointmentDetail(
+  appointmentId: string,
+  signal?: AbortSignal,
+): Promise<AppointmentDetailResponseDto> {
+  return apiRequest(
+    `/appointments/${encodeURIComponent(appointmentId)}`,
+    { signal },
+  );
 }
 
 export function createAppointment(

@@ -4,11 +4,19 @@ import { dateOnlySchema, positiveIntegerSchema } from '../../../schemas/common.s
 export const appointmentFiltersSchema = z.object({
   dateFrom: z.string().trim(),
   dateTo: z.string().trim(),
+  timeFrom: z.string().trim(),
+  timeTo: z.string().trim(),
 }).refine(
   ({ dateFrom, dateTo }) => !dateFrom || !dateTo || dateTo >= dateFrom,
   {
     message: 'La fecha final debe ser igual o posterior a la inicial.',
     path: ['dateTo'],
+  },
+).refine(
+  ({ timeFrom, timeTo }) => !timeFrom || !timeTo || timeTo >= timeFrom,
+  {
+    message: 'La hora final debe ser igual o posterior a la inicial.',
+    path: ['timeTo'],
   },
 );
 

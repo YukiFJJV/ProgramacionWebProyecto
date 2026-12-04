@@ -29,7 +29,8 @@ public sealed class GetDiagnosesHandler(
         var items = diagnoses.Select(diagnosis => new DiagnosisResponseDto
             {
                 DiagnosisId = diagnosis.DiagnosisId,
-                Name = diagnosis.Name
+                Name = diagnosis.Name,
+                Description = diagnosis.Description
             }).ToList();
         return new PageResponseDto<DiagnosisResponseDto>(
             items,
