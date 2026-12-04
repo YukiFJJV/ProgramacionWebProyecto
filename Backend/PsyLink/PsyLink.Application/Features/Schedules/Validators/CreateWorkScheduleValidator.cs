@@ -14,7 +14,7 @@ public sealed class CreateWorkScheduleValidator : AbstractValidator<CreateWorkSc
         When(command => command.Schedule is not null, () =>
         {
             RuleFor(command => command.Schedule.WeekDay)
-                .Must(day => Enum.IsDefined(day))
+                .IsInEnum()
                 .WithMessage("El día de la semana no es válido.");
             RuleFor(command => command.Schedule.EndsAt)
                 .Must((command, endsAt) => endsAt > command.Schedule.StartsAt)

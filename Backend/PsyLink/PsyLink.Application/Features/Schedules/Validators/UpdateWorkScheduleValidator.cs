@@ -1,6 +1,6 @@
 using FluentValidation;
 using PsyLink.Application.Features.Schedules.Services.Commands;
-using PsyLink.Domain.Clinical;
+using PsyLink.Application.Features.Schedules.DTOs;
 
 namespace PsyLink.Application.Features.Schedules.Validators;
 
@@ -13,7 +13,7 @@ public sealed class UpdateWorkScheduleValidator : AbstractValidator<UpdateWorkSc
         When(command => command.Schedule is not null, () =>
         {
             RuleFor(command => command.Schedule.WeekDay)
-                .Must(day => Enum.IsDefined(typeof(WeekDay), day))
+                .IsInEnum()
                 .WithMessage("El día de la semana no es válido.");
             RuleFor(command => command.Schedule.EndsAt)
                 .Must((command, endsAt) => endsAt > command.Schedule.StartsAt)

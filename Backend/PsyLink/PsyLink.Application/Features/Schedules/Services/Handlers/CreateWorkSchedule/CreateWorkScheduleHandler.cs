@@ -51,7 +51,7 @@ public sealed class CreateWorkScheduleHandler(
         var overlapping = await workScheduleRepository.GetOverlappingAsync(
             psychologist.PsychologistId,
             tenantId,
-            (PsyLink.Domain.Clinical.WeekDay)(int)request.Schedule.WeekDay,
+            request.Schedule.WeekDay.ToDomain(),
             request.Schedule.StartsAt,
             request.Schedule.EndsAt,
             cancellationToken: cancellationToken);
@@ -63,7 +63,7 @@ public sealed class CreateWorkScheduleHandler(
         var schedule = WorkSchedule.Create(
             psychologist.PsychologistId,
             tenantId,
-            (PsyLink.Domain.Clinical.WeekDay)(int)request.Schedule.WeekDay,
+            request.Schedule.WeekDay.ToDomain(),
             request.Schedule.StartsAt,
             request.Schedule.EndsAt);
         if (!await workScheduleRepository.AddIfNoOverlapAsync(schedule, cancellationToken))

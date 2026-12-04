@@ -64,7 +64,7 @@ public sealed class UpdateWorkScheduleHandler(
         var overlapping = await workScheduleRepository.GetOverlappingAsync(
             schedule.PsychologistId,
             tenantId,
-            (PsyLink.Domain.Clinical.WeekDay)(int)request.Schedule.WeekDay,
+            request.Schedule.WeekDay.ToDomain(),
             request.Schedule.StartsAt,
             request.Schedule.EndsAt,
             schedule.ScheduleId,
@@ -75,7 +75,7 @@ public sealed class UpdateWorkScheduleHandler(
         }
 
         schedule.Update(
-            (PsyLink.Domain.Clinical.WeekDay)(int)request.Schedule.WeekDay,
+            request.Schedule.WeekDay.ToDomain(),
             request.Schedule.StartsAt,
             request.Schedule.EndsAt);
 

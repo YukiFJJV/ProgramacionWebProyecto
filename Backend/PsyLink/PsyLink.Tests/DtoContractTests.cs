@@ -14,6 +14,7 @@ using PsyLink.Application.Features.Schedules.Validators;
 using PsyLink.Application.Features.Psychologists.DTOs;
 using PsyLink.Application.Features.Psychologists.Services.Queries;
 using PsyLink.Application.Features.Psychologists.Validators;
+using DomainWeekDay = PsyLink.Domain.Clinical.WeekDay;
 
 namespace PsyLink.Tests;
 
@@ -143,6 +144,68 @@ public class DtoContractTests
         };
         var patientJson = JsonSerializer.Serialize(patient, options);
         Assert.Contains("\"birthDate\"", patientJson);
+    }
+
+    [Fact]
+    public void UpdateScheduleValidatorAcceptsValidDtoWeekDay()
+    {
+        var command = new UpdateWorkScheduleCommand(
+            Guid.NewGuid(),
+            new ScheduleRequestDto
+            {
+                WeekDay = WeekDay.Monday,
+                StartsAt = new TimeOnly(9, 0),
+                EndsAt = new TimeOnly(10, 0)
+            });
+
+        var validation = new UpdateWorkScheduleValidator().Validate(command);
+
+        Assert.True(
+            validation.IsValid,
+            string.Join("; ", validation.Errors.Select(error => error.ErrorMessage)));
+    }
+
+    [Fact]
+    public void UpdateScheduleValidatorRejectsUnknownDtoWeekDay()
+    {
+        var command = new UpdateWorkScheduleCommand(
+            Guid.NewGuid(),
+            new ScheduleRequestDto
+            {
+                WeekDay = (WeekDay)999,
+                StartsAt = new TimeOnly(9, 0),
+                EndsAt = new TimeOnly(10, 0)
+            });
+
+        var validation = new UpdateWorkScheduleValidator().Validate(command);
+
+        Assert.Contains(
+            validation.Errors,
+            error => error.ErrorMessage == "El día de la semana no es válido.");
+    }
+
+    [Theory]
+    [InlineData(1, DomainWeekDay.Monday)]
+    [InlineData(2, DomainWeekDay.Tuesday)]
+    [InlineData(3, DomainWeekDay.Wednesday)]
+    [InlineData(4, DomainWeekDay.Thursday)]
+    [InlineData(5, DomainWeekDay.Friday)]
+    [InlineData(6, DomainWeekDay.Saturday)]
+    [InlineData(7, DomainWeekDay.Sunday)]
+    public void DtoWeekDayMapsToEveryDomainWeekDay(
+        int dtoValue,
+        DomainWeekDay expected)
+    {
+        var dtoDay = (WeekDay)dtoValue;
+
+        Assert.Equal(expected, dtoDay.ToDomain());
+    }
+
+    [Fact]
+    public void DtoWeekDayMappingRejectsUnknownValue()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => ((WeekDay)999).ToDomain());
     }
 
     [Fact]
