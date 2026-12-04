@@ -7,17 +7,20 @@ namespace PsyLink.Application;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddApplication(this IServiceCollection services)
+    public static IServiceCollection AddApplication(
+        this IServiceCollection services,
+        string? mediatRLicenseKey)
     {
         var assembly = typeof(DependencyInjection).Assembly;
 
-        services.AddMediatR(configuration =>
+        services.AddMediatR(mediatRConfiguration =>
         {
-            configuration.RegisterServicesFromAssembly(assembly);
-            configuration.AddOpenBehavior(typeof(LoggingBehavior<,>));
-            configuration.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
-            configuration.AddOpenBehavior(typeof(ValidationBehavior<,>));
-            configuration.AddOpenBehavior(typeof(TransactionBehavior<,>));
+            mediatRConfiguration.LicenseKey = mediatRLicenseKey;
+            mediatRConfiguration.RegisterServicesFromAssembly(assembly);
+            mediatRConfiguration.AddOpenBehavior(typeof(LoggingBehavior<,>));
+            mediatRConfiguration.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
+            mediatRConfiguration.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            mediatRConfiguration.AddOpenBehavior(typeof(TransactionBehavior<,>));
         });
         services.AddValidatorsFromAssembly(assembly);
         services.AddScoped<VideoCallAppointmentAccess>();

@@ -21,7 +21,7 @@ while (currentDirectory is not null)
 
 Env.Load();
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddApplication();
+builder.Services.AddApplication(builder.Configuration["MediatR:LicenseKey"]);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApiServices(builder.Configuration);
 

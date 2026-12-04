@@ -98,6 +98,22 @@ public class ApplicationDbContext : DbContext, IUnitOfWork
             .HasQueryFilter(entity => _tenantId == null || entity.TenantId == _tenantId);
         modelBuilder.Entity<FiscalAuthorization>()
             .HasQueryFilter(entity => _tenantId == null || entity.TenantId == _tenantId);
+        modelBuilder.Entity<PaymentHistory>()
+            .HasQueryFilter(entity =>
+                _tenantId == null ||
+                entity.FiscalAuthorization.TenantId == _tenantId);
+        modelBuilder.Entity<PatientDiagnosis>()
+            .HasQueryFilter(entity =>
+                _tenantId == null ||
+                entity.Patient.TenantId == _tenantId);
+        modelBuilder.Entity<RecordDiagnosis>()
+            .HasQueryFilter(entity =>
+                _tenantId == null ||
+                entity.Record.TenantId == _tenantId);
+        modelBuilder.Entity<Prescription>()
+            .HasQueryFilter(entity =>
+                _tenantId == null ||
+                entity.Record.TenantId == _tenantId);
         modelBuilder.Entity<Ticket>()
             .HasQueryFilter(entity => _tenantId == null || entity.TenantId == _tenantId);
     }

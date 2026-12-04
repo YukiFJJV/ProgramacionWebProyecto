@@ -1,125 +1,33 @@
-# Bugfix Spec: Error Genérico del Backend ("An error occurred while processing your request.") al Actualizar Horario del Psicólogo
+# Role & ContextActúa como un Senior Full-Stack Developer (.NET / C# / EF Core / Docker & Linux) trabajando en el proyecto PsyLink.
 
-Rol e Instrucciones para GitHub Copilot
-
-Actúa como un Senior Full-Stack Developer (experto en Frontend React/TypeScript, Backend ASP.NET Core / C#, Entity Framework Core / PostgreSQL o SQL, manejo de excepciones globales y observabilidad en producción como Render).
-
-Tu objetivo es debuggear de extremo a extremo hasta encontrar la causa raíz exacta del error que ocurre al actualizar el horario de un psicólogo (SchedulesController), implementar la solución definitiva y entregar un reporte técnico detallado explicando:
-
-Qué estaba fallando exactamente y por qué ocurría.
-
-Por qué los logs de Render no mostraban ni un error de base de datos ni el registro del UPDATE.
-
-Qué archivos se modificaron (Backend y/o Frontend).
-
-Por qué se realizó cada cambio específico.
-
-Regla principal: No hagas suposiciones superficiales. El mensaje "An error occurred while processing your request." es el mensaje estándar del middleware global de excepciones de ASP.NET Core (UseExceptionHandler / ProblemDetails en entorno Production), lo que indica que ocurrió una excepción no controlada antes de llegar a ejecutar el UPDATE en la base de datos (o durante el binding/mapeo/validación previa), o que el nivel de logging en producción está ocultando el detalle de la excepción.
-
-Contexto del Problema
-
-En la vista de Administración Clínica → Actualizar horario, al intentar modificar un bloque de horario existente enviando:
-
-ID del bloque de horario (UUID, ej. e8a17a2e-eafa-48ca-9dfa-877a25de39ad)
-
-Día de la semana (ej. Domingo / DayOfWeek)
-
-Hora de inicio (ej. 02:45 a. m.)
-
-Hora de finalización (ej. 05:00 p. m.)
-
-La API responde con un error genérico:
-
-"An error occurred while processing your request."
-
-Síntomas clave en los logs (Render)
-
-En los logs de Render no aparece un error explícito de base de datos (ni SQL UPDATE fallido).
-
-Tampoco aparece ninguna traza de que la operación de UPDATE haya llegado a ejecutarse en la base de datos.
-
-Esto sugiere fuertemente que la excepción ocurre antes de SaveChangesAsync() (o que el logger en producción está filtrando/ocultando excepciones de nivel Error o detalles de model binding / serialización / lógica de negocio).
-
-Hipótesis Iniciales a Investigar (Rastrear Todas en Orden)
-
-Error de Model Binding / Deserialización JSON (HTTP 400 o 500):
-
-Revisa el DTO de entrada en SchedulesController (método PUT o PATCH) vs. el payload exacto que envía el frontend:
-
-Formato de horas: ¿El backend espera TimeOnly, TimeSpan, DateTime o string ("HH:mm" vs "HH:mm:ss")? En .NET, deserializar un formato inesperado en TimeOnly o TimeSpan puede lanzar una JsonException o fallo de binding.
-
-Día de la semana (DayOfWeek): ¿El frontend envía un string ("Domingo", "Sunday") o un entero (0..6), y cómo está configurado JsonStringEnumConverter?
-
-ID del bloque: ¿Se envía en la ruta (/api/schedules/{id}), en el body, o en ambos, y coinciden los nombres/tipos (Guid)?
-
-Excepción No Controlada en el Servicio / Handler / Dominio:
-
-Revisa la lógica de actualización de horario y la validación de traslapes (overlap):
-
-Posible NullReferenceException (ej. entidad no encontrada, User/TenantId/CompanyId claim faltante en el JWT, navegación nula sin .Include()).
-
-Error al comparar TimeOnly / TimeSpan o días de la semana en memoria vs. LINQ to Entities (traducción de EF Core que falla en tiempo de ejecución).
-
-Error en AutoMapper / mapeo manual o constructor de entidad.
-
-Problema de Tracking o Concurrencia en Entity Framework Core:
-
-Intentar actualizar una entidad desconectada, modificar una clave primaria, o conflicto de DbContext tracking al consultar horarios existentes para validar traslapes y luego actualizar el mismo registro.
-
-Configuración de Logging y Middleware de Excepciones en Producción (Render):
-
-Revisa Program.cs, appsettings.json y appsettings.Production.json:
-
-¿Cómo está configurado UseExceptionHandler / IExceptionHandler / middleware de errores?
-
-¿Por qué la excepción no se está escribiendo con su StackTrace e InnerException en Console / stdout para que Render la capture?
-
-Plan de Debuggeo y Ejecución
-
-Inspeccionar el Endpoint y Flujo Completo:
-
-Localiza SchedulesController y el endpoint de actualización de horario (Update / Put / Patch).
-
-Localiza el servicio, repositorio o handler (MediatR / Application Service) encargado de actualizar el bloque de horario.
-
-Localiza el componente y servicio HTTP en el frontend que llama a este endpoint.
-
-Comparar Contrato Frontend ↔ Backend:
-
-Verifica URL, método HTTP (PUT vs PATCH), headers (Authorization, Content-Type) y estructura exacta del JSON enviado vs. el DTO/Command esperado en C#.
-
-Auditar la Lógica de Actualización y Validación de Traslapes:
-
-Revisa línea por línea qué ocurre desde que entra la petición hasta SaveChangesAsync():
-
-Extracción de claims del usuario/empresa (CompanyId / TenantId).
-
-Búsqueda del bloque por Id.
-
-Validación de traslapes (excluyendo el propio Id que se está editando).
-
-Asignación de propiedades y persistencia.
-
-Mejorar Observabilidad / Manejo de Errores (sin exponer datos sensibles):
-
-Asegúrate de que el middleware global de excepciones registre en logs (ILogger.LogError(ex, ...)) el mensaje completo, InnerException y StackTrace en producción para que Render siempre muestre la causa exacta de cualquier fallo.
-
-Asegura que los errores de validación de negocio (ej. horario inválido, bloque no encontrado, traslape) devuelvan respuestas HTTP semánticas claras (400 Bad Request, 404 Not Found, 409 Conflict) con mensajes descriptivos en lugar de un 500 Internal Server Error genérico.
-
-Implementar la Solución y Verificar:
-
-Corrige la causa raíz encontrada tanto en backend como en frontend (si hay desajuste de payload/tipos).
-
-Verifica con pruebas unitarias o de integración el flujo completo de actualización de horario (caso exitoso, traslape, horas inválidas y UUID inexistente).
-
-Formato de Respuesta Requerido al Terminar
-
-Cuando termines el debuggeo y los cambios, entrégame un informe estructurado con estas secciones:
-
-Causa Raíz del Error: Explicación exacta de qué excepción/fallo estaba ocurriendo y por qué no aparecía en los logs de Render.
-
-Cambios Realizados por Archivo: Lista de archivos modificados en Backend y/o Frontend.
-
-Justificación de Cada Cambio ("Por qué se cambió qué cosa"): Explicación técnica clara del motivo de cada modificación.
-
-Verificación: Confirmación de cómo se probó el flujo de actualización de horario y cómo se comportan ahora tanto el caso exitoso como los casos de error.
+Tu objetivo es analizar, diagnosticar y resolver los warnings de ejecución y errores de dependencias nativas que aparecen actualmente en los logs del servidor, asegurando la estabilidad en entornos de desarrollo y producción.Logs Detectadosinfo: PsyLink.Application.Features.Behaviors.LoggingBehavior[0]
+      Executing GetPsychologistAppointmentsQuery
+info: PsyLink.Application.Features.Behaviors.LoggingBehavior[0]
+      Executing GetPsychologistAppointmentsQuery
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]
+      Entity 'FiscalAuthorization' has a global query filter defined and is the required end of a relationship with the entity 'PaymentHistory'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]
+      Entity 'Patient' has a global query filter defined and is the required end of a relationship with the entity 'PatientDiagnosis'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]
+      Entity 'PatientRecord' has a global query filter defined and is the required end of a relationship with the entity 'RecordDiagnosis'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]
+      Entity 'PatientRecord' has a global query filter defined and is the required end of a relationship with the entity 'Prescription'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.
+Cannot load library libgssapi_krb5.so.2
+Error: libgssapi_krb5.so.2: cannot open shared object file: No such file or directory
+Tareas a Ejecutar (Paso a Paso)1. Entity Framework Core: Global Query Filters Mismatch (Warning 10622)Problema:
+Existen entidades principales con un HasQueryFilter(...) (probablemente Soft Delete IsDeleted == false o Multi-tenancy) que son el extremo requerido (required) de una relación con entidades dependientes que no tienen un filtro de consulta coincidente:FiscalAuthorization (Principal / Required) $\rightarrow$ PaymentHistory (Dependent)Patient (Principal / Required) $\rightarrow$ PatientDiagnosis (Dependent)PatientRecord (Principal / Required) $\rightarrow$ RecordDiagnosis (Dependent)PatientRecord (Principal / Required) $\rightarrow$ Prescription (Dependent)Cuando EF Core realiza un INNER JOIN desde la entidad hija hacia la padre filtrada, pueden ocurrir comportamientos inesperados o pérdida silenciosa de registros hijos huérfanos.Acción requerida:Busca en la capa de Infrastructure / Persistence el DbContext y las configuraciones IEntityTypeConfiguration<T> de las 8 entidades involucradas.Verifica qué filtro global tienen FiscalAuthorization, Patient y PatientRecord.Aplica la solución más limpia y coherente con el dominio de PsyLink:Opción A (Recomendada si todas usan Soft Delete / Tenant): Agrega un HasQueryFilter equivalente en las entidades dependientes (PaymentHistory, PatientDiagnosis, RecordDiagnosis, Prescription), ya sea mediante su propia propiedad o navegando hacia la entidad principal (ej. .HasQueryFilter(x => !x.Patient.IsDeleted)).Opción B: Si la relación de negocio realmente permite que la entidad dependiente exista sin la principal activa, configura la navegación como opcional (IsRequired(false)).Asegúrate de que no queden warnings [10622] al compilar o iniciar la aplicación.2. Error Nativo en Linux / Contenedor: Cannot load library libgssapi_krb5.so.2Problema:
+El runtime de .NET (especialmente drivers como Npgsql, Microsoft.Data.SqlClient o System.Net.Http con autenticación Kerberos/GSSAPI) intenta cargar la librería nativa libgssapi_krb5.so.2 en un entorno Linux minimalista (Debian Slim, Ubuntu o Alpine) donde no está instalada.Acción requerida:Revisa el Dockerfile (y docker-compose.yml o scripts de despliegue si existen) del proyecto.Si la imagen base es Debian / Ubuntu (mcr.microsoft.com/dotnet/aspnet:X.0), instala el paquete libgssapi-krb5-2 en la etapa final / runtime:RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
+Si la imagen base es Alpine (-alpine), instala krb5-libs:RUN apk add --no-cache krb5-libs
+Verifica también si alguna cadena de conexión (PostgreSQL/SQL Server) intenta negociar autenticación integrada/GSSAPI innecesariamente y, de ser pertinente, asegúrate de que la configuración de conexión sea explícita.3. MediatR License Warning (LuckyPennySoftware.MediatR.License)Problema:
+Las versiones recientes de MediatR (v12.5+ / v13+ bajo Lucky Penny Software) emiten un warning en arranque si no se configura una clave de licencia (LicenseKey), advirtiendo que en producción se requiere licencia comercial.Acción requerida:Revisa el .csproj de PsyLink.Application (y otros proyectos que referencien MediatR) para verificar la versión instalada.Implementa el soporte limpio para la configuración de la licencia mediante appsettings.json / variables de entorno (MediatR:LicenseKey) en el registro AddMediatR(cfg => { ... }) para evitar hardcodear secretos:services.AddMediatR(cfg =>
+{
+    cfg.LicenseKey = configuration["MediatR:LicenseKey"];
+    cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly());
+});
+Agrega la clave vacía o placeholder en appsettings.json / appsettings.Development.json y documenta la variable de entorno MediatR__LicenseKey para producción (o evalúa con el equipo si se desea fijar la última versión open-source MIT 12.4.1 en caso de no contar con licencia comercial).4. Bonus Check: Ejecución Duplicada de GetPsychologistAppointmentsQueryObservación en logs:info: PsyLink.Application.Features.Behaviors.LoggingBehavior[0]
+      Executing GetPsychologistAppointmentsQuery
+info: PsyLink.Application.Features.Behaviors.LoggingBehavior[0]
+      Executing GetPsychologistAppointmentsQuery
+Acción requerida:Revisa rápidamente si GetPsychologistAppointmentsQuery se está disparando dos veces por:Un doble montaje en el frontend (ej. React.StrictMode o un useEffect sin cleanup / dependencias mal configuradas) o llamadas duplicadas en el controlador/endpoint.Un doble registro del LoggingBehavior en el contenedor de dependencias (AddOpenBehavior + AddTransient).Si es un doble registro en el pipeline de MediatR en el backend, corrígelo. Si proviene del frontend, deja una nota indicando exactamente en qué componente ocurre.Criterios de Aceptación[ ] Cero warnings Microsoft.EntityFrameworkCore.Model.Validation[10622] al levantar la API.[ ] Dockerfile actualizado con la dependencia libgssapi-krb5-2 (o krb5-libs) sin aumentar innecesariamente el tamaño de la imagen.[ ] Configuración de MediatR:LicenseKey externalizada en IConfiguration y documentada.[ ] Verificación de LoggingBehavior / GetPsychologistAppointmentsQuery completada.[ ] Resumen claro de los archivos modificados y el porqué de cada cambio.
