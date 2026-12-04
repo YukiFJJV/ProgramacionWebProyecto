@@ -9,10 +9,14 @@ namespace PsyLink.Infrastructure.Repositories.Clinical;
 public sealed class AppointmentRepository : IAppointmentRepository
 {
     private readonly ApplicationDbContext _context;
+    private readonly TimeProvider _timeProvider;
 
-    public AppointmentRepository(ApplicationDbContext context)
+    public AppointmentRepository(
+        ApplicationDbContext context,
+        TimeProvider? timeProvider = null)
     {
         _context = context;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     private IQueryable<Appointment> DisplayQuery()
@@ -194,13 +198,19 @@ public sealed class AppointmentRepository : IAppointmentRepository
         Guid tenantId,
         CancellationToken cancellationToken = default)
     {
+        var (localDate, localTime) =
+            ActiveCareRelationshipRule.GetLocalNow(_timeProvider);
+
         var latestAppointment = await _context.Appointments
             .Where(a =>
                 a.PatientId == patientId &&
                 a.TenantId == tenantId &&
-                a.Status != AppointmentStatus.Cancelled)
+                a.Status != AppointmentStatus.Cancelled &&
+                (a.DateAt < localDate ||
+                 (a.DateAt == localDate && a.StartsAt <= localTime)))
             .OrderByDescending(a => a.DateAt)
             .ThenByDescending(a => a.StartsAt)
+            .ThenByDescending(a => a.AppointmentId)
             .Select(a => new
             {
                 a.Psychologist.UserId

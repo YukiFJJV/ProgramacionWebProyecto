@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { createRecord } from '../api/recordsApi';
 import { useRecordMutation } from '../hooks/useRecordMutation';
 import type {
@@ -7,6 +7,7 @@ import type {
 } from '../types/records';
 import { RecordFeedback } from './RecordFeedback';
 import { RecordField } from './RecordField';
+import { usePatients } from '../../patients/hooks/usePatients';
 
 interface RecordCreateFormProps {
   onCreated: (recordId: string) => void;
@@ -15,9 +16,21 @@ interface RecordCreateFormProps {
 const guidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 export function RecordCreateForm({ onCreated }: RecordCreateFormProps) {
+  const [patientSearch, setPatientSearch] = useState('');
   const [patientId, setPatientId] = useState('');
   const [appointmentId, setAppointmentId] = useState('');
   const [riskScore, setRiskScore] = useState('0');
+  const patientQuery = useMemo(
+    () => ({
+      search: patientSearch,
+      page: 1,
+      pageSize: 100,
+      sortBy: 'firstName' as const,
+      sortDirection: 'asc' as const,
+    }),
+    [patientSearch],
+  );
+  const patients = usePatients(patientQuery);
   const {
     execute,
     error,
@@ -53,17 +66,45 @@ export function RecordCreateForm({ onCreated }: RecordCreateFormProps) {
         asistencial y la cita asociada.
       </p>
       <form className="space-y-5" onSubmit={handleSubmit}>
-        <RecordField htmlFor="record-patient-id" label="ID del paciente">
+        <RecordField htmlFor="record-patient-search" label="Buscar paciente">
           <input
             autoComplete="off"
             className="w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm text-on-surface placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
-            id="record-patient-id"
-            onChange={(event) => setPatientId(event.target.value)}
-            pattern={guidPattern}
-            required
-            title="Ingresa un UUID válido."
-            value={patientId}
+            id="record-patient-search"
+            onChange={(event) => {
+              setPatientSearch(event.target.value);
+              setPatientId('');
+            }}
+            placeholder="Nombre o correo"
+            value={patientSearch}
           />
+        </RecordField>
+        <RecordField htmlFor="record-patient-id" label="Paciente">
+          {patients.isLoading ? (
+            <p className="text-sm text-on-surface-variant">Cargando pacientes…</p>
+          ) : patients.error ? (
+            <RecordFeedback>{patients.error}</RecordFeedback>
+          ) : (
+            <select
+              className="w-full rounded-lg bg-surface-container-low px-4 py-3 text-sm text-on-surface focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/20"
+              id="record-patient-id"
+              onChange={(event) => setPatientId(event.target.value)}
+              required
+              value={patientId}
+            >
+              <option value="">Selecciona un paciente</option>
+              {patients.data?.items.map((patient) => (
+                <option key={patient.patientId} value={patient.patientId}>
+                  {patient.user.firstName} {patient.user.lastName} — {patient.user.email}
+                </option>
+              ))}
+            </select>
+          )}
+          {patients.data && patients.data.items.length === 0 && !patients.isLoading && (
+            <p className="mt-2 text-sm text-on-surface-variant">
+              No hay pacientes disponibles para crear expediente.
+            </p>
+          )}
         </RecordField>
         <RecordField
           htmlFor="record-appointment-id"

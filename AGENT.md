@@ -1,33 +1,105 @@
-# Role & ContextActúa como un Senior Full-Stack Developer (.NET / C# / EF Core / Docker & Linux) trabajando en el proyecto PsyLink.
+# Depurar y corregir: 403 "sin relación asistencial activa" en `POST /records`
 
-Tu objetivo es analizar, diagnosticar y resolver los warnings de ejecución y errores de dependencias nativas que aparecen actualmente en los logs del servidor, asegurando la estabilidad en entornos de desarrollo y producción.Logs Detectadosinfo: PsyLink.Application.Features.Behaviors.LoggingBehavior[0]
-      Executing GetPsychologistAppointmentsQuery
-info: PsyLink.Application.Features.Behaviors.LoggingBehavior[0]
-      Executing GetPsychologistAppointmentsQuery
-warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]
-      Entity 'FiscalAuthorization' has a global query filter defined and is the required end of a relationship with the entity 'PaymentHistory'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.
-warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]
-      Entity 'Patient' has a global query filter defined and is the required end of a relationship with the entity 'PatientDiagnosis'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.
-warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]
-      Entity 'PatientRecord' has a global query filter defined and is the required end of a relationship with the entity 'RecordDiagnosis'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.
-warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]
-      Entity 'PatientRecord' has a global query filter defined and is the required end of a relationship with the entity 'Prescription'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.
-Cannot load library libgssapi_krb5.so.2
-Error: libgssapi_krb5.so.2: cannot open shared object file: No such file or directory
-Tareas a Ejecutar (Paso a Paso)1. Entity Framework Core: Global Query Filters Mismatch (Warning 10622)Problema:
-Existen entidades principales con un HasQueryFilter(...) (probablemente Soft Delete IsDeleted == false o Multi-tenancy) que son el extremo requerido (required) de una relación con entidades dependientes que no tienen un filtro de consulta coincidente:FiscalAuthorization (Principal / Required) $\rightarrow$ PaymentHistory (Dependent)Patient (Principal / Required) $\rightarrow$ PatientDiagnosis (Dependent)PatientRecord (Principal / Required) $\rightarrow$ RecordDiagnosis (Dependent)PatientRecord (Principal / Required) $\rightarrow$ Prescription (Dependent)Cuando EF Core realiza un INNER JOIN desde la entidad hija hacia la padre filtrada, pueden ocurrir comportamientos inesperados o pérdida silenciosa de registros hijos huérfanos.Acción requerida:Busca en la capa de Infrastructure / Persistence el DbContext y las configuraciones IEntityTypeConfiguration<T> de las 8 entidades involucradas.Verifica qué filtro global tienen FiscalAuthorization, Patient y PatientRecord.Aplica la solución más limpia y coherente con el dominio de PsyLink:Opción A (Recomendada si todas usan Soft Delete / Tenant): Agrega un HasQueryFilter equivalente en las entidades dependientes (PaymentHistory, PatientDiagnosis, RecordDiagnosis, Prescription), ya sea mediante su propia propiedad o navegando hacia la entidad principal (ej. .HasQueryFilter(x => !x.Patient.IsDeleted)).Opción B: Si la relación de negocio realmente permite que la entidad dependiente exista sin la principal activa, configura la navegación como opcional (IsRequired(false)).Asegúrate de que no queden warnings [10622] al compilar o iniciar la aplicación.2. Error Nativo en Linux / Contenedor: Cannot load library libgssapi_krb5.so.2Problema:
-El runtime de .NET (especialmente drivers como Npgsql, Microsoft.Data.SqlClient o System.Net.Http con autenticación Kerberos/GSSAPI) intenta cargar la librería nativa libgssapi_krb5.so.2 en un entorno Linux minimalista (Debian Slim, Ubuntu o Alpine) donde no está instalada.Acción requerida:Revisa el Dockerfile (y docker-compose.yml o scripts de despliegue si existen) del proyecto.Si la imagen base es Debian / Ubuntu (mcr.microsoft.com/dotnet/aspnet:X.0), instala el paquete libgssapi-krb5-2 en la etapa final / runtime:RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
-    && rm -rf /var/lib/apt/lists/*
-Si la imagen base es Alpine (-alpine), instala krb5-libs:RUN apk add --no-cache krb5-libs
-Verifica también si alguna cadena de conexión (PostgreSQL/SQL Server) intenta negociar autenticación integrada/GSSAPI innecesariamente y, de ser pertinente, asegúrate de que la configuración de conexión sea explícita.3. MediatR License Warning (LuckyPennySoftware.MediatR.License)Problema:
-Las versiones recientes de MediatR (v12.5+ / v13+ bajo Lucky Penny Software) emiten un warning en arranque si no se configura una clave de licencia (LicenseKey), advirtiendo que en producción se requiere licencia comercial.Acción requerida:Revisa el .csproj de PsyLink.Application (y otros proyectos que referencien MediatR) para verificar la versión instalada.Implementa el soporte limpio para la configuración de la licencia mediante appsettings.json / variables de entorno (MediatR:LicenseKey) en el registro AddMediatR(cfg => { ... }) para evitar hardcodear secretos:services.AddMediatR(cfg =>
-{
-    cfg.LicenseKey = configuration["MediatR:LicenseKey"];
-    cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly());
-});
-Agrega la clave vacía o placeholder en appsettings.json / appsettings.Development.json y documenta la variable de entorno MediatR__LicenseKey para producción (o evalúa con el equipo si se desea fijar la última versión open-source MIT 12.4.1 en caso de no contar con licencia comercial).4. Bonus Check: Ejecución Duplicada de GetPsychologistAppointmentsQueryObservación en logs:info: PsyLink.Application.Features.Behaviors.LoggingBehavior[0]
-      Executing GetPsychologistAppointmentsQuery
-info: PsyLink.Application.Features.Behaviors.LoggingBehavior[0]
-      Executing GetPsychologistAppointmentsQuery
-Acción requerida:Revisa rápidamente si GetPsychologistAppointmentsQuery se está disparando dos veces por:Un doble montaje en el frontend (ej. React.StrictMode o un useEffect sin cleanup / dependencias mal configuradas) o llamadas duplicadas en el controlador/endpoint.Un doble registro del LoggingBehavior en el contenedor de dependencias (AddOpenBehavior + AddTransient).Si es un doble registro en el pipeline de MediatR en el backend, corrígelo. Si proviene del frontend, deja una nota indicando exactamente en qué componente ocurre.Criterios de Aceptación[ ] Cero warnings Microsoft.EntityFrameworkCore.Model.Validation[10622] al levantar la API.[ ] Dockerfile actualizado con la dependencia libgssapi-krb5-2 (o krb5-libs) sin aumentar innecesariamente el tamaño de la imagen.[ ] Configuración de MediatR:LicenseKey externalizada en IConfiguration y documentada.[ ] Verificación de LoggingBehavior / GetPsychologistAppointmentsQuery completada.[ ] Resumen claro de los archivos modificados y el porqué de cada cambio.
+## Tu rol
+
+Actúa como un desarrollador Full-Stack Senior (.NET, arquitectura por capas, frontend web). Depura hasta encontrar la causa raíz **con evidencia** y corrígela respetando las reglas de negocio. Son datos clínicos: la seguridad y el aislamiento por tenant no se negocian.
+
+## Reglas obligatorias
+
+1. Lee el código real antes de afirmar o editar. No inventes clases, tablas, columnas, estados, endpoints ni reglas.
+2. Cita `archivo:línea` en cada afirmación sobre el código.
+3. Marca cada punto como **HECHO** o **HIPÓTESIS**.
+4. No declares la causa raíz hasta demostrarla con datos, logs, depurador o una prueba que falle.
+5. Si no puedes consultar la base de datos o ejecutar algo, dame la consulta o el comando exacto y espera mi resultado.
+6. Si una regla de negocio no está clara en el código, pruebas o documentación, pregúntame.
+7. Si descartas todas las hipótesis, formula nuevas y sigue investigando. No fuerces una solución.
+
+## Hechos observados
+
+### Log
+
+- `POST /records` lanza `PsyLink.Application.Common.Exceptions.ForbiddenException` (403).
+- Mensaje: `El psicólogo no mantiene una relación asistencial activa con este paciente.`
+- Origen: `src/PsyLink.Application/Features/PatientRecords/Services/Handlers/CreatePatientRecord/CreatePatientRecordHandler.cs`, **línea 35**.
+- Entrada: `src/PsyLink.API/Controllers/RecordsController.cs`, línea 33.
+- La petición pasa por `LoggingBehavior`, `AuthorizationBehavior`, `ValidationBehavior` y `TransactionBehavior` antes del handler.
+
+### Interfaz (frontend con distintivo de Netlify)
+
+- Formulario "Crear expediente clínico":
+  - ID del paciente: `6f959141-98f7-4e29-9a32-aa719dc41f41`
+  - ID de la cita: vacío (el formulario lo marca como opcional)
+  - Nivel de riesgo: `0 — Primera cita o reevaluación`
+- En "Pacientes", la sesión de "Jafet" ve un resultado: Rolando Pavon (`rolando@psylink.com`).
+- Esa pantalla dice: "El acceso clínico está limitado por la relación asistencial y el tenant."
+
+**Reportado por mí, por demostrar en datos:** el psicólogo sí atiende a este paciente.
+
+**Sin confirmar:** que el UUID del formulario corresponda a Rolando Pavon.
+
+## Hipótesis a comprobar (ninguna está confirmada)
+
+| # | Hipótesis | Cómo comprobarla |
+
+|---|---|---|
+| H1 | Se envía un ID de otro tipo (usuario en vez de paciente, o al revés) | Comparar el UUID enviado con las claves de las tablas de usuario y paciente |
+| H2 | El ID del psicólogo sale mal del token (se usa el ID de usuario donde se espera el de psicólogo) | Inspeccionar claims y el valor usado en la consulta |
+| H3 | El listado de pacientes y la creación usan criterios distintos de "relación" | Comparar ambas consultas lado a lado |
+| H4 | La relación nunca se crea o no se activa en el flujo que debería hacerlo | Rastrear dónde se inserta y actualiza |
+| H5 | Existe, pero su estado o vigencia no cumple el filtro de "activa" | Revisar estado, fechas, borrado lógico y zona horaria (UTC) |
+| H6 | La relación depende de una cita en cierto estado | Revisar la regla y el caso sin ID de cita |
+| H7 | El tenant de la relación, el paciente y la sesión no coincide | Revisar filtros globales y valores almacenados |
+| H8 | El entorno desplegado usa otra base de datos, migraciones o versión | Verificar configuración y commit desplegado |
+
+## Paso 1: Trazar el código (sin editar)
+
+- [ ] Leer `CreatePatientRecordHandler.cs` completo y la condición que lleva a la línea 35.
+- [ ] Seguir cada repositorio o consulta que use esa condición, hasta el SQL generado.
+- [ ] Leer `RecordsController.cs`, `RecordCreateRequestDto`, el comando y `AuthorizationBehavior`.
+- [ ] Leer la consulta del listado y perfil de pacientes.
+- [ ] Revisar entidades, configuraciones del ORM, migraciones, seeds y filtros globales.
+- [ ] Revisar en el frontend de dónde sale el ID del paciente y qué payload se envía.
+- [ ] Escribir la regla de negocio de "relación asistencial activa" tal como aparece en el proyecto, con evidencias.
+
+## Paso 2: Reproducir y aislar
+
+- [ ] Escribir una prueba que reproduzca el 403 con una relación que, según la regla, debería ser válida.
+- [ ] Registrar temporalmente en el handler: ID de usuario, ID de psicólogo, ID de paciente, tenant y resultado de cada condición. Sin nombres, correos, tokens ni datos clínicos.
+- [ ] Consultar la base de datos en modo **solo lectura** (`SELECT`), con los nombres reales de tablas y columnas.
+- [ ] Evaluar cada condición del filtro por separado e indicar cuál da `false`.
+- [ ] Actualizar la tabla de hipótesis: confirmada o descartada, con evidencia.
+
+**Punto de control:** muéstrame la causa raíz y la corrección propuesta antes de aplicarla.
+
+## Paso 3: Corregir
+
+- Corrige donde nace el problema (creación o activación de la relación, resolución de identidad, consulta o frontend).
+- Si la regla se evalúa en varios sitios, centralízala para que listado y creación sean coherentes. Ver un perfil no implica necesariamente poder crear un expediente: confírmalo conmigo.
+- Si hay datos existentes dañados, propón un script de reparación idempotente, con un `SELECT` previo, y no lo ejecutes sin mi aprobación.
+- Si pedir el UUID a mano causa el error, propón seleccionar el paciente desde la interfaz.
+
+## Prohibido
+
+- Quitar, comentar o saltarse la validación de la línea 35.
+- Ignorar filtros de tenant o ampliar permisos para que "funcione".
+- Dejar IDs fijos en el código.
+- Insertar o modificar datos manualmente como única solución.
+- Confiar en un ID de psicólogo o tenant enviado por el frontend.
+
+## Paso 4: Verificar
+
+- [ ] Con relación activa: se crea el expediente, con y sin cita (si la regla lo permite).
+- [ ] Sin relación, o inactiva: sigue respondiendo 403.
+- [ ] Psicólogo de otro tenant: acceso denegado.
+- [ ] Cita de otro paciente o psicólogo: rechazada.
+- [ ] `dotnet build`, `dotnet test` y pruebas del frontend ejecutadas, con resultados reales.
+- [ ] Logs temporales eliminados.
+
+## Formato de entrega
+
+1. Causa raíz y evidencia.
+2. Regla de negocio aplicada.
+3. Hipótesis descartadas.
+4. Diff de los cambios.
+5. Pruebas ejecutadas y resultados.
+6. Riesgos, reparación de datos y dudas.

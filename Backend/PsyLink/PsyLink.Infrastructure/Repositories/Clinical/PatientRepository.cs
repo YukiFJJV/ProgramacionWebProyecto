@@ -9,10 +9,14 @@ namespace PsyLink.Infrastructure.Repositories.Clinical;
 public sealed class PatientRepository : IPatientRepository
 {
     private readonly ApplicationDbContext _context;
+    private readonly TimeProvider _timeProvider;
 
-    public PatientRepository(ApplicationDbContext context)
+    public PatientRepository(
+        ApplicationDbContext context,
+        TimeProvider? timeProvider = null)
     {
         _context = context;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public Task<Patient?> GetByIdForTenantAsync(
@@ -171,6 +175,8 @@ public sealed class PatientRepository : IPatientRepository
         Guid? psychologistUserId = null,
         CancellationToken cancellationToken = default)
     {
+        var (localDate, localTime) =
+            ActiveCareRelationshipRule.GetLocalNow(_timeProvider);
         var query = _context.Patients
             .AsQueryable();
 
@@ -188,9 +194,18 @@ public sealed class PatientRepository : IPatientRepository
 
         if (psychologistUserId.HasValue)
         {
-            query = query.Where(patient => patient.Appointments.Any(appointment =>
-                (!tenantId.HasValue || appointment.TenantId == tenantId.Value) &&
-                appointment.Psychologist.UserId == psychologistUserId.Value));
+            query = query.Where(patient =>
+                patient.Appointments
+                    .Where(appointment =>
+                        (!tenantId.HasValue || appointment.TenantId == tenantId.Value) &&
+                        appointment.Status != AppointmentStatus.Cancelled &&
+                        (appointment.DateAt < localDate ||
+                         (appointment.DateAt == localDate && appointment.StartsAt <= localTime)))
+                    .OrderByDescending(appointment => appointment.DateAt)
+                    .ThenByDescending(appointment => appointment.StartsAt)
+                    .ThenByDescending(appointment => appointment.AppointmentId)
+                    .Select(appointment => appointment.Psychologist.UserId)
+                    .FirstOrDefault() == psychologistUserId.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -239,6 +254,17 @@ public sealed class PatientRepository : IPatientRepository
         Guid patientId,
         Guid tenantId,
         Guid psychologistUserId) =>
+        BuildPsychologistPatientQuery(
+            patientId,
+            tenantId,
+            psychologistUserId,
+            ActiveCareRelationshipRule.GetLocalNow(_timeProvider));
+
+    private IQueryable<Patient> BuildPsychologistPatientQuery(
+        Guid patientId,
+        Guid tenantId,
+        Guid psychologistUserId,
+        (DateOnly Date, TimeOnly Time) localNow) =>
         _context.Patients
             .Include(patient => patient.User)
                 .ThenInclude(user => user.Role)
@@ -247,7 +273,16 @@ public sealed class PatientRepository : IPatientRepository
             .Where(patient =>
                 patient.PatientId == patientId &&
                 patient.TenantId == tenantId &&
-                patient.Appointments.Any(appointment =>
-                    appointment.TenantId == tenantId &&
-                    appointment.Psychologist.UserId == psychologistUserId));
+                patient.Appointments
+                    .Where(appointment =>
+                        appointment.TenantId == tenantId &&
+                        appointment.Status != AppointmentStatus.Cancelled &&
+                        (appointment.DateAt < localNow.Date ||
+                         (appointment.DateAt == localNow.Date &&
+                          appointment.StartsAt <= localNow.Time)))
+                    .OrderByDescending(appointment => appointment.DateAt)
+                    .ThenByDescending(appointment => appointment.StartsAt)
+                    .ThenByDescending(appointment => appointment.AppointmentId)
+                    .Select(appointment => appointment.Psychologist.UserId)
+                    .FirstOrDefault() == psychologistUserId);
 }
