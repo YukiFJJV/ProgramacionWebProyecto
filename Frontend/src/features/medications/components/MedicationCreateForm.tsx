@@ -6,6 +6,7 @@ import type {
 import type { MedicationCatalogs } from '../hooks/useMedicationCatalogs';
 import { MedicationCard } from './MedicationCard';
 import { MedicationFeedback } from './MedicationFeedback';
+import { medicationCreateSchema } from '../schemas/medication.schema';
 
 interface MedicationCreateFormProps {
   catalogs: MedicationCatalogs;
@@ -36,17 +37,27 @@ export function MedicationCreateForm({
     setFormError(null);
     setCreatedMedication(null);
 
-    const numericContent = Number(content);
-    if (!Number.isInteger(numericContent) || numericContent <= 0) {
-      setFormError('El contenido debe ser un número entero mayor que cero.');
+    const result = medicationCreateSchema.safeParse({
+      name,
+      content,
+      presentation,
+    });
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      setFormError(
+        fieldErrors.name?.[0] ??
+        fieldErrors.content?.[0] ??
+        fieldErrors.presentation?.[0] ??
+        'Revisa los datos del medicamento.',
+      );
       return;
     }
 
     const medication = await onSubmit({
       laboratoryId: laboratoryId || null,
-      name: name.trim(),
-      content: numericContent,
-      presentation: presentation.trim(),
+      name: result.data.name,
+      content: result.data.content,
+      presentation: result.data.presentation,
       ingredientIds,
     });
     if (medication) {

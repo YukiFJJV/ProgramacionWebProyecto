@@ -7,6 +7,7 @@ import type {
 import { TenantFeedback } from './TenantFeedback';
 import { TenantField } from './TenantField';
 import { TenantRegistrationLinkResult } from './TenantRegistrationLinkResult';
+import { tenantRegistrationLinkSchema } from '../schemas/tenant.schema';
 
 interface TenantRegistrationLinkFormProps {
   error: string | null;
@@ -42,22 +43,22 @@ export function TenantRegistrationLinkForm({
     event.preventDefault();
     setGeneratedLink(null);
     setValidationError(null);
-    const validFromDate = new Date(validFrom);
-    const validToDate = new Date(validTo);
-
-    if (
-      !Number.isFinite(validFromDate.getTime()) ||
-      !Number.isFinite(validToDate.getTime()) ||
-      validToDate <= validFromDate
-    ) {
-      setValidationError('La fecha final debe ser posterior a la fecha inicial.');
+    const result = tenantRegistrationLinkSchema.safeParse({
+      validFrom,
+      validTo,
+    });
+    if (!result.success) {
+      setValidationError(
+        result.error.flatten().fieldErrors.validTo?.[0] ??
+        'Revisa las fechas del enlace.',
+      );
       return;
     }
 
     setGeneratedLink(
       await onSubmit({
-        validFrom: validFromDate.toISOString(),
-        validTo: validToDate.toISOString(),
+        validFrom: new Date(result.data.validFrom).toISOString(),
+        validTo: new Date(result.data.validTo).toISOString(),
       }),
     );
   }

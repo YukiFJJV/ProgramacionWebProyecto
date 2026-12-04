@@ -5,6 +5,8 @@ import type {
   AppointmentSlotSelection,
 } from '../types/appointments';
 import { AppointmentFeedback } from './AppointmentFeedback';
+import { createAppointmentAvailabilitySchema } from '../schemas/appointment.schema';
+import { dateOnlySchema } from '../../../schemas/common.schema';
 
 interface AppointmentSlotPickerProps {
   psychologistId: string;
@@ -51,8 +53,10 @@ function toTimeOnly(value: string): string {
 }
 
 function getDefaultDate(date?: string): string {
-  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today()
-    ? date
+  const result = dateOnlySchema('Fecha inválida.')
+    .safeParse(date);
+  return result.success && result.data >= today()
+    ? result.data
     : today();
 }
 
@@ -84,22 +88,20 @@ export function AppointmentSlotPicker({
   async function handleSearch() {
     clearSelection();
     setError(null);
-    const duration = Number(durationMinutes);
-
-    if (!dateAt) {
-      setError('Selecciona una fecha para consultar disponibilidad.');
+    const result = createAppointmentAvailabilitySchema(today()).safeParse({
+      dateAt,
+      durationMinutes,
+    });
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      setError(
+        fieldErrors.dateAt?.[0] ??
+        fieldErrors.durationMinutes?.[0] ??
+        'Revisa los datos de disponibilidad.',
+      );
       return;
     }
-
-    if (dateAt < today()) {
-      setError('La fecha de la cita no puede ser anterior a hoy.');
-      return;
-    }
-
-    if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
-      setError('La duración debe estar entre 1 y 1440 minutos.');
-      return;
-    }
+    const duration = result.data.durationMinutes;
 
     setIsLoading(true);
     try {

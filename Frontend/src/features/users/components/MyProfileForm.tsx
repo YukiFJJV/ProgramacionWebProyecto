@@ -6,6 +6,7 @@ import type {
 } from '../types/users';
 import { FeedbackMessage } from './FeedbackMessage';
 import { UserField } from './UserField';
+import { profileUpdateSchema } from '../schemas/profile.schema';
 
 interface MyProfileFormProps {
   error: string | null;
@@ -36,13 +37,30 @@ export function MyProfileForm({
     setFormError(null);
     setSuccess(false);
 
-    const request: MyProfileUpdateRequestDto = {};
-    if (email.trim() !== profile.email) request.email = email.trim();
-    if (firstName.trim() !== profile.firstName) {
-      request.firstName = firstName.trim();
+    const result = profileUpdateSchema.safeParse({
+      email,
+      firstName,
+      lastName,
+      birthDate,
+    });
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      setFormError(
+        fieldErrors.email?.[0] ??
+        fieldErrors.firstName?.[0] ??
+        fieldErrors.lastName?.[0] ??
+        'Revisa los datos del perfil.',
+      );
+      return;
     }
-    if (lastName.trim() !== profile.lastName) {
-      request.lastName = lastName.trim();
+
+    const request: MyProfileUpdateRequestDto = {};
+    if (result.data.email !== profile.email) request.email = result.data.email;
+    if (result.data.firstName !== profile.firstName) {
+      request.firstName = result.data.firstName;
+    }
+    if (result.data.lastName !== profile.lastName) {
+      request.lastName = result.data.lastName;
     }
     if (isPatient && birthDate && birthDate !== profile.birthDate) {
       request.birthDate = birthDate;

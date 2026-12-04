@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { LoginRequest } from '../types/auth';
+import { loginSchema } from '../schemas/login.schema';
 import { LoginInput } from './LoginInput';
 
 interface LoginFormProps {
@@ -12,10 +13,22 @@ interface LoginFormProps {
 export function LoginForm({ error, isLoading, onSubmit }: LoginFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await onSubmit({ email: email.trim(), password });
+    setValidationError(null);
+    const result = loginSchema.safeParse({ email, password });
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      setValidationError(
+        fieldErrors.email?.[0] ??
+        fieldErrors.password?.[0] ??
+        'Revisa los datos de inicio de sesión.',
+      );
+      return;
+    }
+    await onSubmit(result.data);
   }
 
   return (
@@ -44,6 +57,14 @@ export function LoginForm({ error, isLoading, onSubmit }: LoginFormProps) {
           role="alert"
         >
           {error}
+        </p>
+      )}
+      {validationError && (
+        <p
+          className="rounded-lg bg-error-container px-4 py-3 text-sm text-on-error-container"
+          role="alert"
+        >
+          {validationError}
         </p>
       )}
 

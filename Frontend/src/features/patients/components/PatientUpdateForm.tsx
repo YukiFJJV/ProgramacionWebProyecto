@@ -4,6 +4,7 @@ import type {
   PatientUpdateRequestDto,
 } from '../types/patients';
 import { PatientFeedback } from './PatientFeedback';
+import { createPatientUpdateSchema } from '../schemas/patient.schema';
 
 interface PatientUpdateFormProps {
   error: string | null;
@@ -36,8 +37,16 @@ export function PatientUpdateForm({
     setFormError(null);
     setSuccess(false);
 
-    if (phoneNumber && !/^\d{8}$/.test(phoneNumber)) {
-      setFormError('El teléfono debe tener exactamente 8 dígitos.');
+    const originalPhone =
+      patient.user.phone?.phoneNumber ?? patient.user.phones[0]?.phoneNumber ?? '';
+    const phoneResult = createPatientUpdateSchema(originalPhone).safeParse({
+      phoneNumber,
+    });
+    if (!phoneResult.success) {
+      setFormError(
+        phoneResult.error.flatten().fieldErrors.phoneNumber?.[0] ??
+        'Revisa los datos del paciente.',
+      );
       return;
     }
 
@@ -45,12 +54,6 @@ export function PatientUpdateForm({
     if (firstName !== patient.user.firstName) request.firstName = firstName;
     if (lastName !== patient.user.lastName) request.lastName = lastName;
     if (email !== patient.user.email) request.email = email;
-    const originalPhone =
-      patient.user.phone?.phoneNumber ?? patient.user.phones[0]?.phoneNumber ?? '';
-    if (originalPhone && !phoneNumber) {
-      setFormError('No puedes borrar el teléfono desde este endpoint.');
-      return;
-    }
     if (phoneNumber !== originalPhone && phoneNumber) {
       request.phoneNumber = phoneNumber;
     }

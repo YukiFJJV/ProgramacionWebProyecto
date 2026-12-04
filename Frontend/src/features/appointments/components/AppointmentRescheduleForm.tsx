@@ -6,6 +6,7 @@ import type {
 } from '../types/appointments';
 import { AppointmentFeedback } from './AppointmentFeedback';
 import { AppointmentSlotPicker } from './AppointmentSlotPicker';
+import { appointmentRescheduleSchema } from '../schemas/appointment.schema';
 
 interface AppointmentRescheduleFormProps {
   appointment: AppointmentResponseDto;
@@ -39,6 +40,10 @@ export function AppointmentRescheduleForm({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selection) {
+      return;
+    }
+    const result = appointmentRescheduleSchema.safeParse(selection);
+    if (!result.success) {
       return;
     }
 

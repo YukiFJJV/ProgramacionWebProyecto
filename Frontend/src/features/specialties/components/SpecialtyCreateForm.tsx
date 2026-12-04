@@ -6,6 +6,7 @@ import type {
 } from '../types/specialties';
 import { SpecialtyFeedback } from './SpecialtyFeedback';
 import { SpecialtyField } from './SpecialtyField';
+import { createSpecialtySchema } from '../schemas/specialty.schema';
 
 interface SpecialtyCreateFormProps {
   error: string | null;
@@ -26,16 +27,18 @@ export function SpecialtyCreateForm({
     event.preventDefault();
     setValidationError(null);
     setCreatedName(null);
-    const request = { specialtyName: specialtyName.trim() };
-
-    if (!request.specialtyName) {
-      setValidationError('Escribe el nombre de la especialidad.');
+    const result = createSpecialtySchema.safeParse({ specialtyName });
+    if (!result.success) {
+      setValidationError(
+        result.error.flatten().fieldErrors.specialtyName?.[0] ??
+        'Revisa el nombre de la especialidad.',
+      );
       return;
     }
 
-    const result = await onSubmit(request);
-    if (result) {
-      setCreatedName(result.specialtyName);
+    const created = await onSubmit(result.data);
+    if (created) {
+      setCreatedName(created.specialtyName);
       setSpecialtyName('');
     }
   }

@@ -4,6 +4,7 @@ import type {
   UpdateLaboratoryRequestDto,
 } from '../types/laboratories';
 import { LaboratoryFeedback } from './LaboratoryFeedback';
+import { laboratoryUpdateSchema } from '../schemas/laboratory.schema';
 
 interface LaboratoryUpdateFormProps {
   error: string | null;
@@ -15,8 +16,6 @@ interface LaboratoryUpdateFormProps {
     request: UpdateLaboratoryRequestDto,
   ) => Promise<LaboratoryResponseDto | null>;
 }
-
-const guidPattern = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export function LaboratoryUpdateForm({
   error,
@@ -32,21 +31,20 @@ export function LaboratoryUpdateForm({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
-    if (!name.trim()) {
-      setFormError('El nombre del laboratorio es obligatorio.');
-      return;
-    }
-
-    const trimmedPhoneId = phoneId.trim();
-
-    if (trimmedPhoneId && !guidPattern.test(trimmedPhoneId)) {
-      setFormError('El ID del teléfono debe ser un GUID válido.');
+    const result = laboratoryUpdateSchema.safeParse({ name, phoneId });
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      setFormError(
+        fieldErrors.name?.[0] ??
+        fieldErrors.phoneId?.[0] ??
+        'Revisa los datos del laboratorio.',
+      );
       return;
     }
 
     const request: UpdateLaboratoryRequestDto = {
-      name: name.trim(),
-      phoneId: trimmedPhoneId || null,
+      name: result.data.name,
+      phoneId: result.data.phoneId,
     };
     const updated = await onSubmit(laboratory.laboratoryId, request);
     if (updated) {

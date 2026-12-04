@@ -4,6 +4,7 @@ import type {
   DiagnosisRequestDto,
 } from '../types/diagnoses';
 import { DiagnosisFeedback } from './DiagnosisFeedback';
+import { diagnosisUpdateSchema } from '../schemas/diagnosis.schema';
 
 interface DiagnosisUpdateFormProps {
   diagnosis: DiagnosisDetailResponseDto;
@@ -29,14 +30,18 @@ export function DiagnosisUpdateForm({
     event.preventDefault();
     setFormError(null);
     setSuccess(false);
-    if (!name.trim()) {
-      setFormError('El nombre del diagnóstico es obligatorio.');
+    const result = diagnosisUpdateSchema.safeParse({ name, description });
+    if (!result.success) {
+      setFormError(
+        result.error.flatten().fieldErrors.name?.[0] ??
+        'Revisa los datos del diagnóstico.',
+      );
       return;
     }
 
     const updated = await onSubmit({
-      name: name.trim(),
-      description: description.trim(),
+      name: result.data.name,
+      description: result.data.description,
     });
     if (updated) {
       setSuccess(true);

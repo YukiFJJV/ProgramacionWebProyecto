@@ -8,6 +8,7 @@ import type {
 } from '../types/psychologists';
 import { PsychologistFeedback } from './PsychologistFeedback';
 import { PsychologistField } from './PsychologistField';
+import { createScheduleSchema } from '../../schedules/schemas/schedule.schema';
 
 interface PsychologistScheduleFormProps {
   onCreated: () => void;
@@ -39,8 +40,14 @@ export function PsychologistScheduleForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (endsAt <= startsAt) {
-      setValidationError('La hora final debe ser posterior a la hora inicial.');
+    const validationResult = createScheduleSchema(
+      'La hora final debe ser posterior a la hora inicial.',
+    ).safeParse({ startsAt, endsAt });
+    if (!validationResult.success) {
+      setValidationError(
+        validationResult.error.flatten().fieldErrors.endsAt?.[0] ??
+        'Revisa el horario.',
+      );
       return;
     }
 

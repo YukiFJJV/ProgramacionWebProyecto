@@ -10,6 +10,7 @@ import type {
 } from '../types/psychologists';
 import { PsychologistFeedback } from './PsychologistFeedback';
 import { PsychologistField } from './PsychologistField';
+import { createPsychologistAvailabilitySchema } from '../schemas/availability.schema';
 
 interface PsychologistAvailabilityProps {
   psychologistId: string;
@@ -48,50 +49,36 @@ export function PsychologistAvailability({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const from = Date.parse(`${dateFrom}T00:00:00Z`);
-    const to = Date.parse(`${dateTo}T00:00:00Z`);
-    const duration = Number(durationMinutes);
-
-    if (
-      !Number.isFinite(from) ||
-      !Number.isFinite(to) ||
-      to < from ||
-      (to - from) / (24 * 60 * 60 * 1000) > 31
-    ) {
-      setValidationError('El rango de fechas debe ser válido y no superar 31 días.');
-      return;
-    }
-
-    if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
-      setValidationError('La duración debe estar entre 1 y 1440 minutos.');
-      return;
-    }
-
-    try {
-      new Intl.DateTimeFormat('es-HN', { timeZone: timezone });
-    } catch {
-      setValidationError('Ingresa una zona horaria válida.');
-      return;
-    }
-
     const localToday = dateOffsetInTimeZone(new Date(), timezone);
     if (!localToday) {
       setValidationError('No se pudo determinar la fecha local.');
       return;
     }
-
-    if (dateFrom < localToday) {
-      setValidationError('La fecha inicial no puede ser anterior a hoy.');
+    const validationResult = createPsychologistAvailabilitySchema(localToday).safeParse({
+      dateFrom,
+      dateTo,
+      durationMinutes,
+      timezone,
+    });
+    if (!validationResult.success) {
+      const fieldErrors = validationResult.error.flatten().fieldErrors;
+      setValidationError(
+        fieldErrors.dateFrom?.[0] ??
+        fieldErrors.dateTo?.[0] ??
+        fieldErrors.durationMinutes?.[0] ??
+        fieldErrors.timezone?.[0] ??
+        'Revisa los datos de disponibilidad.',
+      );
       return;
     }
 
     setValidationError(null);
     setAvailability(null);
     const result = await execute(psychologistId, {
-      dateFrom,
-      dateTo,
-      durationMinutes: duration,
-      timezone,
+      dateFrom: validationResult.data.dateFrom,
+      dateTo: validationResult.data.dateTo,
+      durationMinutes: validationResult.data.durationMinutes,
+      timezone: validationResult.data.timezone,
     });
 
     if (result) {

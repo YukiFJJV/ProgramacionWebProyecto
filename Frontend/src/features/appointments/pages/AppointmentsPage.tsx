@@ -12,6 +12,7 @@ import { useAppointmentMutation } from '../hooks/useAppointmentMutation';
 import { useAppointments } from '../hooks/useAppointments';
 import type { AppointmentQueryDto } from '../types/appointments';
 import { useAuth } from '../../../shared/auth/AuthContext';
+import { appointmentFiltersSchema } from '../schemas/appointment.schema';
 
 export function AppointmentsPage() {
   const { role } = useAuth();
@@ -47,12 +48,12 @@ export function AppointmentsPage() {
   } = useAppointmentMutation(rescheduleAppointment);
 
   function applyFilters() {
-    if (
-      filters.dateFrom &&
-      filters.dateTo &&
-      filters.dateTo < filters.dateFrom
-    ) {
-      setFilterError('La fecha final debe ser igual o posterior a la inicial.');
+    const result = appointmentFiltersSchema.safeParse(filters);
+    if (!result.success) {
+      setFilterError(
+        result.error.flatten().fieldErrors.dateTo?.[0] ??
+        'Revisa el rango de fechas.',
+      );
       return;
     }
 

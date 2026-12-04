@@ -5,6 +5,7 @@ import type {
   DiagnosisRequestDto,
 } from '../types/diagnoses';
 import { DiagnosisFeedback } from './DiagnosisFeedback';
+import { diagnosisCreateSchema } from '../schemas/diagnosis.schema';
 
 interface DiagnosisCreateFormProps {
   error: string | null;
@@ -30,14 +31,21 @@ export function DiagnosisCreateForm({
     event.preventDefault();
     setFormError(null);
     setCreatedDiagnosis(null);
-    if (!name.trim()) {
-      setFormError('El nombre del diagnóstico es obligatorio.');
+    const result = diagnosisCreateSchema.safeParse({
+      name,
+      description,
+    });
+    if (!result.success) {
+      setFormError(
+        result.error.flatten().fieldErrors.name?.[0] ??
+        'Revisa los datos del diagnóstico.',
+      );
       return;
     }
 
     const diagnosis = await onSubmit({
-      name: name.trim(),
-      description: description.trim() || null,
+      name: result.data.name,
+      description: result.data.description || null,
     });
     if (diagnosis) {
       setCreatedDiagnosis(diagnosis);

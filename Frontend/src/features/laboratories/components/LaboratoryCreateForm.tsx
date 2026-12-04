@@ -4,6 +4,7 @@ import type {
   LaboratoryResponseDto,
 } from '../types/laboratories';
 import { LaboratoryFeedback } from './LaboratoryFeedback';
+import { laboratoryCreateSchema } from '../schemas/laboratory.schema';
 
 interface LaboratoryCreateFormProps {
   error: string | null;
@@ -12,8 +13,6 @@ interface LaboratoryCreateFormProps {
     request: CreateLaboratoryRequestDto,
   ) => Promise<LaboratoryResponseDto | null>;
 }
-
-const guidPattern = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export function LaboratoryCreateForm({
   error,
@@ -29,21 +28,20 @@ export function LaboratoryCreateForm({
     event.preventDefault();
     setFormError(null);
     setCreated(false);
-    if (!name.trim()) {
-      setFormError('El nombre del laboratorio es obligatorio.');
-      return;
-    }
-
-    const trimmedPhoneId = phoneId.trim();
-
-    if (trimmedPhoneId && !guidPattern.test(trimmedPhoneId)) {
-      setFormError('El ID del teléfono debe ser un GUID válido.');
+    const result = laboratoryCreateSchema.safeParse({ name, phoneId });
+    if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors;
+      setFormError(
+        fieldErrors.name?.[0] ??
+        fieldErrors.phoneId?.[0] ??
+        'Revisa los datos del laboratorio.',
+      );
       return;
     }
 
     const laboratory = await onSubmit({
-      name: name.trim(),
-      phoneId: trimmedPhoneId || null,
+      name: result.data.name,
+      phoneId: result.data.phoneId,
     });
 
     if (laboratory) {

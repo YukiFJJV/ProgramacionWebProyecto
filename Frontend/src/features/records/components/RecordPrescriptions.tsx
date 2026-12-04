@@ -13,6 +13,7 @@ import type {
   RecordDetailResponseDto,
 } from '../types/records';
 import { RecordFeedback } from './RecordFeedback';
+import { prescriptionUpdateSchema } from '../schemas/prescription.schema';
 import { RecordField } from './RecordField';
 
 interface RecordPrescriptionsProps {
@@ -163,29 +164,28 @@ function PrescriptionItem({
 
   async function handleUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const request = {
+    const validationResult = prescriptionUpdateSchema.safeParse({
       medicationId: medicationId.trim() || null,
       dosage: dosage.trim() || null,
       quantity: quantity ? Number(quantity) : null,
-    };
-
-    if (
-      request.medicationId === null &&
-      request.dosage === null &&
-      request.quantity === null
-    ) {
-      setValidationError('Indica al menos un campo para actualizar.');
+    });
+    if (!validationResult.success) {
+      setValidationError(
+        validationResult.error.issues[0]?.message ??
+        'Revisa los datos de la prescripción.',
+      );
       return;
     }
 
+    const request: PrescriptionUpdateRequestDto = validationResult.data;
     setValidationError(null);
-    const result = await update.execute(
+    const updated = await update.execute(
       prescription.recordId,
       prescription.prescriptionId,
       request,
     );
 
-    if (result) {
+    if (updated) {
       setIsEditing(false);
       onChanged();
     }
