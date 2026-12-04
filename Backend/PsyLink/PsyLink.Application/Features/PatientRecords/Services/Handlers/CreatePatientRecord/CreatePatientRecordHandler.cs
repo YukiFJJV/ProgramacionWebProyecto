@@ -51,16 +51,28 @@ public sealed class CreatePatientRecordHandler(
                 ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró la cita {appointmentId}.");
 
             if (appointment.PatientId != patient.PatientId ||
+                appointment.Psychologist.TenantId != tenantId ||
                 appointment.Psychologist.UserId != currentUser.UserId)
             {
                 throw new PsyLink.Application.Common.Exceptions.ForbiddenException(
                     "El expediente debe originarse en una cita del paciente atendida por el psicólogo autenticado.");
             }
 
-            if (appointment.Status == AppointmentStatus.Cancelled)
+            if (appointment.Status is not AppointmentStatus.Confirmed and
+                not AppointmentStatus.Completed)
             {
                 throw new FluentValidation.ValidationException(
-                    "No se puede crear un expediente a partir de una cita cancelada.");
+                    "Solo se puede asociar una cita confirmada o completada al expediente.");
+            }
+
+            if (!await appointmentRepository.HasCompletedVideoCallSessionAsync(
+                    appointment.AppointmentId,
+                    patient.UserId,
+                    currentUser.UserId,
+                    cancellationToken))
+            {
+                throw new FluentValidation.ValidationException(
+                    "La cita debe tener una videollamada iniciada y finalizada para asociarse al expediente.");
             }
         }
 

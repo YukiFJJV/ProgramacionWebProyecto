@@ -4,6 +4,57 @@ export interface RecordCreateRequestDto {
   riskScore: number;
 }
 
+export interface RecordAppointmentCandidateDto {
+  appointmentId: string;
+  patientId: string;
+  patientName: string;
+  patientEmail: string;
+  dateAt: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface RecordAppointmentCandidateSearchQueryDto {
+  patientName?: string;
+  patientEmail?: string;
+  dateAt?: string;
+  page: number;
+  pageSize: number;
+}
+
+export interface RecordAppointmentCandidateSearchResponseDto {
+  items: RecordAppointmentCandidateDto[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+}
+
+export interface RecordSearchQueryDto {
+  search: string;
+  page: number;
+  pageSize: number;
+}
+
+export interface RecordSearchResultDto {
+  recordId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  patientEmail: string;
+}
+
+export interface RecordSearchResponseDto {
+  items: RecordSearchResultDto[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+}
+
 export interface RecordUpdateRequestDto {
   riskScore: number | null;
 }

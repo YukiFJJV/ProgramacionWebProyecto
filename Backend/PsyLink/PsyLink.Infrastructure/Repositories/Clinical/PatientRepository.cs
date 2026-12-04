@@ -194,18 +194,11 @@ public sealed class PatientRepository : IPatientRepository
 
         if (psychologistUserId.HasValue)
         {
-            query = query.Where(patient =>
-                patient.Appointments
-                    .Where(appointment =>
-                        (!tenantId.HasValue || appointment.TenantId == tenantId.Value) &&
-                        appointment.Status != AppointmentStatus.Cancelled &&
-                        (appointment.DateAt < localDate ||
-                         (appointment.DateAt == localDate && appointment.StartsAt <= localTime)))
-                    .OrderByDescending(appointment => appointment.DateAt)
-                    .ThenByDescending(appointment => appointment.StartsAt)
-                    .ThenByDescending(appointment => appointment.AppointmentId)
-                    .Select(appointment => appointment.Psychologist.UserId)
-                    .FirstOrDefault() == psychologistUserId.Value);
+            query = query.WithActiveCareRelationship(
+                tenantId,
+                psychologistUserId.Value,
+                localDate,
+                localTime);
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -270,19 +263,10 @@ public sealed class PatientRepository : IPatientRepository
                 .ThenInclude(user => user.Role)
             .Include(patient => patient.User)
                 .ThenInclude(user => user.Phone)
-            .Where(patient =>
-                patient.PatientId == patientId &&
-                patient.TenantId == tenantId &&
-                patient.Appointments
-                    .Where(appointment =>
-                        appointment.TenantId == tenantId &&
-                        appointment.Status != AppointmentStatus.Cancelled &&
-                        (appointment.DateAt < localNow.Date ||
-                         (appointment.DateAt == localNow.Date &&
-                          appointment.StartsAt <= localNow.Time)))
-                    .OrderByDescending(appointment => appointment.DateAt)
-                    .ThenByDescending(appointment => appointment.StartsAt)
-                    .ThenByDescending(appointment => appointment.AppointmentId)
-                    .Select(appointment => appointment.Psychologist.UserId)
-                    .FirstOrDefault() == psychologistUserId);
+            .Where(patient => patient.PatientId == patientId)
+            .WithActiveCareRelationship(
+                tenantId,
+                psychologistUserId,
+                localNow.Date,
+                localNow.Time);
 }

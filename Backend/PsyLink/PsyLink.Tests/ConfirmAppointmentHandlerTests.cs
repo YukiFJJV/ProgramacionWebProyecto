@@ -192,6 +192,25 @@ public sealed class ConfirmAppointmentHandlerTests
                 CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<(IReadOnlyList<Appointment> Items, int TotalCount)>
+            SearchCompletedVideoCallAppointmentsAsync(
+                Guid tenantId,
+                Guid psychologistUserId,
+                string? patientName,
+                string? patientEmail,
+                DateOnly? dateAt,
+                int page,
+                int pageSize,
+                CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> HasCompletedVideoCallSessionAsync(
+            Guid appointmentId,
+            Guid patientUserId,
+            Guid psychologistUserId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<Appointment>> GetByPatientAndTenantAsync(
             Guid patientId,
             Guid tenantId,

@@ -8,10 +8,51 @@ import type {
   PrescriptionUpdateRequestDto,
   RecordCreateRequestDto,
   RecordDetailResponseDto,
+  RecordAppointmentCandidateSearchQueryDto,
+  RecordAppointmentCandidateSearchResponseDto,
   RecordDiagnosisRequestDto,
   RecordDiagnosisResponseDto,
+  RecordSearchQueryDto,
+  RecordSearchResponseDto,
   RecordUpdateRequestDto,
 } from '../types/records';
+
+export function searchRecords(
+  query: RecordSearchQueryDto,
+  signal?: AbortSignal,
+): Promise<RecordSearchResponseDto> {
+  const searchParams = new URLSearchParams({
+    search: query.search.trim(),
+    page: String(query.page),
+    pageSize: String(query.pageSize),
+  });
+  return apiRequest(`/records/search?${searchParams.toString()}`, { signal });
+}
+
+export function searchRecordAppointmentCandidates(
+  query: RecordAppointmentCandidateSearchQueryDto,
+  signal?: AbortSignal,
+): Promise<RecordAppointmentCandidateSearchResponseDto> {
+  const searchParams = new URLSearchParams({
+    page: String(query.page),
+    pageSize: String(query.pageSize),
+  });
+
+  if (query.patientName?.trim()) {
+    searchParams.set('patientName', query.patientName.trim());
+  }
+  if (query.patientEmail?.trim()) {
+    searchParams.set('patientEmail', query.patientEmail.trim());
+  }
+  if (query.dateAt) {
+    searchParams.set('dateAt', query.dateAt);
+  }
+
+  return apiRequest(
+    `/records/appointment-candidates?${searchParams.toString()}`,
+    { signal },
+  );
+}
 
 export function createRecord(
   request: RecordCreateRequestDto,

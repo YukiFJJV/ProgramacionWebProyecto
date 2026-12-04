@@ -200,6 +200,105 @@ public sealed class AppointmentRepository : IAppointmentRepository
         return (items, totalCount);
     }
 
+    public async Task<(
+        IReadOnlyList<Appointment> Items,
+        int TotalCount)> SearchCompletedVideoCallAppointmentsAsync(
+            Guid tenantId,
+            Guid psychologistUserId,
+            string? patientName,
+            string? patientEmail,
+            DateOnly? dateAt,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default)
+    {
+        var (localDate, localTime) =
+            ActiveCareRelationshipRule.GetLocalNow(_timeProvider);
+        var activePatientIds = _context.Patients
+            .WithActiveCareRelationship(
+                tenantId,
+                psychologistUserId,
+                localDate,
+                localTime)
+            .Select(patient => patient.PatientId);
+
+        var query = _context.Appointments
+            .Where(appointment =>
+                appointment.TenantId == tenantId &&
+                appointment.Psychologist.TenantId == tenantId &&
+                appointment.Psychologist.UserId == psychologistUserId &&
+                appointment.PatientId.HasValue &&
+                (appointment.Status == AppointmentStatus.Confirmed ||
+                 appointment.Status == AppointmentStatus.Completed) &&
+                _context.VideoCallSessions.Any(session =>
+                    session.AppointmentId == appointment.AppointmentId &&
+                    session.ClientUserId == appointment.Patient!.UserId &&
+                    session.PsychologistUserId == appointment.Psychologist.UserId &&
+                    session.Status == VideoCallStatus.Completed &&
+                    session.CallStartedAtUtc.HasValue &&
+                    session.CallEndedAtUtc.HasValue) &&
+                activePatientIds.Contains(appointment.PatientId.Value));
+
+        if (!string.IsNullOrWhiteSpace(patientName))
+        {
+            var nameTerms = patientName.Trim()
+                .ToLower()
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            foreach (var term in nameTerms)
+            {
+                query = query.Where(appointment =>
+                    appointment.Patient != null &&
+                    appointment.Patient.User != null &&
+                    (appointment.Patient.User.FirstName.ToLower().Contains(term) ||
+                     appointment.Patient.User.LastName.ToLower().Contains(term)));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(patientEmail))
+        {
+            var emailTerm = patientEmail.Trim().ToLower();
+            query = query.Where(appointment =>
+                appointment.Patient != null &&
+                appointment.Patient.User != null &&
+                appointment.Patient.User.Email.ToLower().Contains(emailTerm));
+        }
+
+        if (dateAt.HasValue)
+        {
+            query = query.Where(
+                appointment => appointment.DateAt == dateAt.Value);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(appointment => appointment.DateAt)
+            .ThenByDescending(appointment => appointment.StartsAt)
+            .ThenByDescending(appointment => appointment.AppointmentId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Include(appointment => appointment.Patient)
+                .ThenInclude(patient => patient!.User)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
+    public Task<bool> HasCompletedVideoCallSessionAsync(
+        Guid appointmentId,
+        Guid patientUserId,
+        Guid psychologistUserId,
+        CancellationToken cancellationToken = default) =>
+        _context.VideoCallSessions.AnyAsync(
+            session =>
+                session.AppointmentId == appointmentId &&
+                session.ClientUserId == patientUserId &&
+                session.PsychologistUserId == psychologistUserId &&
+                session.Status == VideoCallStatus.Completed &&
+                session.CallStartedAtUtc.HasValue &&
+                session.CallEndedAtUtc.HasValue,
+            cancellationToken);
+
     public async Task<IReadOnlyList<Appointment>>
         GetByPatientAndTenantAsync(
             Guid patientId,
@@ -224,23 +323,14 @@ public sealed class AppointmentRepository : IAppointmentRepository
         var (localDate, localTime) =
             ActiveCareRelationshipRule.GetLocalNow(_timeProvider);
 
-        var latestAppointment = await _context.Appointments
-            .Where(a =>
-                a.PatientId == patientId &&
-                a.TenantId == tenantId &&
-                a.Status != AppointmentStatus.Cancelled &&
-                (a.DateAt < localDate ||
-                 (a.DateAt == localDate && a.StartsAt <= localTime)))
-            .OrderByDescending(a => a.DateAt)
-            .ThenByDescending(a => a.StartsAt)
-            .ThenByDescending(a => a.AppointmentId)
-            .Select(a => new
-            {
-                a.Psychologist.UserId
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return latestAppointment?.UserId == psychologistUserId;
+        return await _context.Patients
+            .Where(patient => patient.PatientId == patientId)
+            .WithActiveCareRelationship(
+                tenantId,
+                psychologistUserId,
+                localDate,
+                localTime)
+            .AnyAsync(cancellationToken);
     }
 
     public async Task<bool> AddIfNoOverlapAsync(

@@ -3,6 +3,7 @@ using PsyLink.Application.Features.Appointments.DTOs;
 using PsyLink.Application.Features.Appointments.Services.Commands;
 using PsyLink.Application.Features.Appointments.Services.Handlers.CreateAppointment;
 using PsyLink.Application.Features.Appointments.Validators;
+using PsyLink.Application.Features.PatientRecords.DTOs;
 using PsyLink.Application.Features.Psychologists.DTOs;
 using PsyLink.Application.Features.Psychologists.Services.Handlers.GetPsychologistAvailability;
 using PsyLink.Application.Features.Psychologists.Services.Queries;
@@ -295,6 +296,17 @@ public sealed class CreateAppointmentJwtAssignmentTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult<PatientRecord?>(null);
 
+        public Task<(IReadOnlyList<RecordSearchResultDto> Items, int TotalCount)>
+            SearchByPatientAsync(
+                Guid tenantId,
+                Guid psychologistUserId,
+                string search,
+                int page,
+                int pageSize,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult<(IReadOnlyList<RecordSearchResultDto>, int)>(
+                (Array.Empty<RecordSearchResultDto>(), 0));
+
         public Task<bool> ExistsByPatientIdAsync(
             Guid patientId,
             Guid tenantId,
@@ -359,6 +371,25 @@ public sealed class CreateAppointmentJwtAssignmentTests
                 bool descending,
                 CancellationToken cancellationToken = default) =>
             Task.FromResult<(IReadOnlyList<Appointment>, int)>((Array.Empty<Appointment>(), 0));
+
+        public Task<(IReadOnlyList<Appointment> Items, int TotalCount)>
+            SearchCompletedVideoCallAppointmentsAsync(
+                Guid tenantId,
+                Guid psychologistUserId,
+                string? patientName,
+                string? patientEmail,
+                DateOnly? dateAt,
+                int page,
+                int pageSize,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult<(IReadOnlyList<Appointment>, int)>((Array.Empty<Appointment>(), 0));
+
+        public Task<bool> HasCompletedVideoCallSessionAsync(
+            Guid appointmentId,
+            Guid patientUserId,
+            Guid psychologistUserId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
 
         public Task<IReadOnlyList<Appointment>> GetByPatientAndTenantAsync(
             Guid patientId,

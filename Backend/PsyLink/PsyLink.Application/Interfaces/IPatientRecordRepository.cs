@@ -1,4 +1,5 @@
 using PsyLink.Domain.Clinical;
+using PsyLink.Application.Features.PatientRecords.DTOs;
 
 namespace PsyLink.Application.Interfaces;
 
@@ -22,6 +23,15 @@ public interface IPatientRecordRepository
         Guid recordId,
         Guid tenantId,
         CancellationToken cancellationToken = default);
+
+    Task<(IReadOnlyList<RecordSearchResultDto> Items, int TotalCount)>
+        SearchByPatientAsync(
+            Guid tenantId,
+            Guid psychologistUserId,
+            string search,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default);
 
     Task<bool> ExistsByPatientIdAsync(
         Guid patientId,

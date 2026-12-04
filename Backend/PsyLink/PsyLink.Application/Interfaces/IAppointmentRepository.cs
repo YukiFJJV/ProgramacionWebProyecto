@@ -49,6 +49,23 @@ public interface IAppointmentRepository
         bool descending,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<Appointment> Items, int TotalCount)>
+        SearchCompletedVideoCallAppointmentsAsync(
+            Guid tenantId,
+            Guid psychologistUserId,
+            string? patientName,
+            string? patientEmail,
+            DateOnly? dateAt,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default);
+
+    Task<bool> HasCompletedVideoCallSessionAsync(
+        Guid appointmentId,
+        Guid patientUserId,
+        Guid psychologistUserId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Loads all patient appointments in the tenant and their display relationships.</summary>
     Task<IReadOnlyList<Appointment>> GetByPatientAndTenantAsync(
         Guid patientId,

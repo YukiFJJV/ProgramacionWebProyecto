@@ -7,6 +7,7 @@ using PsyLink.Application.Features.Prescriptions.DTOs;
 using PsyLink.Application.Features.Diagnoses.Services.Commands;
 using PsyLink.Application.Features.PatientRecords.Services.Commands;
 using PsyLink.Application.Features.PatientRecords.Services.Queries;
+using PsyLink.Application.Features.Shared.DTOs;
 using PsyLink.Application.Features.Prescriptions.Services.Commands;
 using PsyLink.API.Authorization;
 
@@ -37,6 +38,36 @@ public sealed class RecordsController(ISender mediator) : ControllerBase
             nameof(GetById),
             new { recordId = result.RecordId },
             result);
+    }
+
+    [HttpGet("appointment-candidates")]
+    [EndpointSummary("Search completed video call appointments")]
+    [EndpointDescription("Returns paginated appointments with a completed video call for patients in the authenticated psychologist's active care relationships.")]
+    [ProducesResponseType<PageResponseDto<RecordAppointmentCandidateDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PageResponseDto<RecordAppointmentCandidateDto>>> SearchAppointmentCandidates(
+        [FromQuery] SearchRecordAppointmentCandidatesQuery query,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(query, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("search")]
+    [EndpointSummary("Search accessible clinical records by patient")]
+    [EndpointDescription("Returns paginated record identifiers and patient name/email for the authenticated psychologist's active care relationships.")]
+    [ProducesResponseType<PageResponseDto<RecordSearchResultDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PageResponseDto<RecordSearchResultDto>>> Search(
+        [FromQuery] SearchPatientRecordsQuery query,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(query, cancellationToken);
+        return Ok(result);
     }
 
     [HttpGet("{recordId:guid}")]

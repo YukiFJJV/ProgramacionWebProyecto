@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using PsyLink.Application.Features.PatientRecords.DTOs;
 using PsyLink.Application.Interfaces;
 using PsyLink.Domain.Clinical;
 using PsyLink.Infrastructure.Persistence;
@@ -9,10 +10,14 @@ namespace PsyLink.Infrastructure.Repositories.Clinical;
 public sealed class PatientRecordRepository : IPatientRecordRepository
 {
     private readonly ApplicationDbContext _context;
+    private readonly TimeProvider _timeProvider;
 
-    public PatientRecordRepository(ApplicationDbContext context)
+    public PatientRecordRepository(
+        ApplicationDbContext context,
+        TimeProvider? timeProvider = null)
     {
         _context = context;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public Task<PatientRecord?> GetByPatientIdAsync(
@@ -68,6 +73,61 @@ public sealed class PatientRecordRepository : IPatientRecordRepository
                 r => r.RecordId == recordId &&
                      r.TenantId == tenantId,
                 cancellationToken);
+    }
+
+    public async Task<(
+        IReadOnlyList<RecordSearchResultDto> Items,
+        int TotalCount)> SearchByPatientAsync(
+            Guid tenantId,
+            Guid psychologistUserId,
+            string search,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default)
+    {
+        var (localDate, localTime) =
+            ActiveCareRelationshipRule.GetLocalNow(_timeProvider);
+        var activePatientIds = _context.Patients
+            .WithActiveCareRelationship(
+                tenantId,
+                psychologistUserId,
+                localDate,
+                localTime)
+            .Select(patient => patient.PatientId);
+        var query = _context.PatientRecords
+            .AsNoTracking()
+            .Where(record =>
+                record.TenantId == tenantId &&
+                record.Patient.TenantId == tenantId &&
+                record.Patient.User.TenantId == tenantId &&
+                activePatientIds.Contains(record.PatientId));
+
+        var searchTerms = search.Trim()
+            .ToLower()
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var term in searchTerms)
+        {
+            query = query.Where(record =>
+                record.Patient.User.FirstName.ToLower().Contains(term) ||
+                record.Patient.User.LastName.ToLower().Contains(term) ||
+                record.Patient.User.Email.ToLower().Contains(term));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(record => record.Patient.User.LastName)
+            .ThenBy(record => record.Patient.User.FirstName)
+            .ThenBy(record => record.RecordId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(record => new RecordSearchResultDto(
+                record.RecordId,
+                record.Patient.User.FirstName,
+                record.Patient.User.LastName,
+                record.Patient.User.Email))
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
     }
 
     public Task<bool> ExistsByPatientIdAsync(
