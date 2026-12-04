@@ -8,7 +8,7 @@ import type {
 import { ScheduleFeedback } from './ScheduleFeedback';
 import { ScheduleField } from './ScheduleField';
 import { ScheduleSummary } from './ScheduleSummary';
-import { createScheduleSchema } from '../schemas/schedule.schema';
+import { scheduleUpdateSchema } from '../schemas/schedule.schema';
 
 interface ScheduleUpdateFormProps {
   error: string | null;
@@ -66,11 +66,15 @@ export function ScheduleUpdateForm({
     setValidationError(null);
     setUpdatedSchedule(null);
 
-    const result = createScheduleSchema(
-      'La hora final debe ser posterior a la hora inicial.',
-    ).safeParse({ startsAt, endsAt });
+    const result = scheduleUpdateSchema.safeParse({
+      scheduleId,
+      weekDay,
+      startsAt,
+      endsAt,
+    });
     if (!result.success) {
       setValidationError(
+        result.error.flatten().fieldErrors.scheduleId?.[0] ??
         result.error.flatten().fieldErrors.endsAt?.[0] ??
         'Revisa el horario.',
       );

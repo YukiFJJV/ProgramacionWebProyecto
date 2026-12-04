@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using PsyLink.Application.Common.Exceptions;
+using System.Text.Json;
 
 namespace PsyLink.API.Middlewares;
 
@@ -12,6 +13,8 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         Exception exception,
         CancellationToken cancellationToken)
     {
+        logger.LogWarning(exception, "Unhandled API exception during {Method} {Path}.", httpContext.Request.Method, httpContext.Request.Path);
+
         if (exception is ValidationException validationException)
         {
             var isInvalidLogin = httpContext.Request.Path.Value?.EndsWith(
@@ -67,7 +70,53 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
 
         if (statusCode == 0)
         {
-            return false;
+            var (unhandledStatus, unhandledTitle, unhandledDetail) = exception switch
+            {
+                JsonException => (StatusCodes.Status400BadRequest, "Bad Request", "El cuerpo de la solicitud contiene datos inválidos."),
+                Microsoft.AspNetCore.Http.BadHttpRequestException badRequest =>
+                    (badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge
+                        ? StatusCodes.Status413PayloadTooLarge
+                        : StatusCodes.Status400BadRequest,
+                    "Bad Request",
+                    "El cuerpo de la solicitud HTTP no es válido."),
+                Microsoft.EntityFrameworkCore.DbUpdateException =>
+                    (StatusCodes.Status409Conflict, "Conflict", "No se pudo guardar el horario por un conflicto de datos."),
+                _ => (StatusCodes.Status500InternalServerError, "Internal Server Error", "Ocurrió un error interno al procesar la solicitud.")
+            };
+
+            if (exception is not Microsoft.EntityFrameworkCore.DbUpdateException &&
+                exception is not JsonException &&
+                exception is not Microsoft.AspNetCore.Http.BadHttpRequestException)
+            {
+                logger.LogError(
+                    exception,
+                    "Unhandled exception {ExceptionType} during {Method} {Path}. InnerException: {InnerExceptionType}",
+                    exception.GetType().FullName,
+                    httpContext.Request.Method,
+                    httpContext.Request.Path,
+                    exception.InnerException?.GetType().FullName ?? "none");
+            }
+            else
+            {
+                logger.LogWarning(
+                    exception,
+                    "Known request/persistence exception {ExceptionType} during {Method} {Path}.",
+                    exception.GetType().FullName,
+                    httpContext.Request.Method,
+                    httpContext.Request.Path);
+            }
+
+            httpContext.Response.StatusCode = unhandledStatus;
+            await httpContext.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = unhandledStatus,
+                    Title = unhandledTitle,
+                    Detail = unhandledDetail,
+                    Instance = httpContext.Request.Path
+                },
+                cancellationToken);
+            return true;
         }
 
         logger.LogWarning(exception, "Request failed with status {StatusCode}.", statusCode);

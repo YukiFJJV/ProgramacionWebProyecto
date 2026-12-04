@@ -26,6 +26,11 @@ public sealed class SchedulesController(ISender mediator) : ControllerBase
         [FromBody] ScheduleRequestDto request,
         CancellationToken cancellationToken)
     {
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
         var result = await mediator.Send(
             new UpdateWorkScheduleCommand(scheduleId, request),
             cancellationToken);
