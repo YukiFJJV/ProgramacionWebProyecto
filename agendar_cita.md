@@ -5,6 +5,7 @@ roles). Verifica el stack en el repositorio. Determina por qué el Psicólogo y 
 no pueden reagendar citas, y corrige o completa la funcionalidad.
 
 ## Reglas de negocio
+
 - El Psicólogo puede reagendar únicamente sus propias citas.
 - El Admin puede reagendar las citas que ya puede gestionar en su panel.
 - La cita conserva su psicólogo y paciente; solo cambian fecha y horario.
@@ -15,6 +16,7 @@ no pueden reagendar citas, y corrige o completa la funcionalidad.
   seguridad.
 
 ## Reglas contra suposiciones
+
 1. Lee el código antes de afirmar algo sobre él o editarlo.
 2. No inventes archivos, líneas, endpoints, roles, estados, campos, tablas, logs ni
    resultados.
@@ -30,16 +32,19 @@ no pueden reagendar citas, y corrige o completa la funcionalidad.
 ## Procedimiento
 
 ### 1. Inventario
+
 Busca reschedule, reagendar, reprogramar y actualizaciones de citas. Sigue el flujo:
 vista → acción → formulario → servicio → endpoint → autorización → regla de dominio →
 base de datos. Entrega una matriz breve por rol (Paciente, Psicólogo, Admin) indicando
 en cada paso: existe, falla o falta.
 
 ### 2. Reproducción
+
 Antes de corregir, escribe pruebas que fallen para Psicólogo y Admin. Si no es posible,
 explica por qué.
 
 ### 3. Backend
+
 - Reutiliza el endpoint y la lógica existentes cuando sirvan; no dupliques reglas por rol.
 - Obtén identidad y rol del usuario autenticado, no de datos enviados por el cliente.
 - Impide que un psicólogo modifique citas ajenas cambiando el ID.
@@ -53,6 +58,7 @@ explica por qué.
   ya exista.
 
 ### 4. Frontend
+
 - La acción "Reagendar" aparece en ambas vistas solo para citas elegibles.
 - Los horarios corresponden al psicólogo de la cita, incluidos los válidos de hoy.
 - Reutiliza los componentes existentes.
@@ -60,11 +66,13 @@ explica por qué.
 - Refresca listas, calendario y caché después del cambio.
 
 ## Límites
+
 - Cambios completos pero enfocados; sin refactorizaciones ajenas ni dependencias nuevas.
 - No elimines validaciones de seguridad para que el flujo funcione.
 - Pide mi aprobación antes de crear o ejecutar migraciones o modificar datos.
 
 ## Pruebas obligatorias
+
 - Psicólogo reagenda su cita: éxito.
 - Psicólogo intenta reagendar una cita ajena: rechazado.
 - Admin reagenda una cita gestionable: éxito.
@@ -78,10 +86,12 @@ Ejecuta las pruebas relacionadas y el build. Corrige los fallos causados por tus
 y reporta aparte los que ya existían.
 
 ## Criterio de finalización
+
 Ambos roles tienen el flujo revisado de la interfaz a la base de datos, y cada prueba
 está ejecutada o marcada como PENDIENTE DE PRUEBA con su motivo.
 
 ## Entrega (breve)
+
 1. Causa o funcionalidad faltante por rol, con archivo y línea.
 2. Cambios por archivo.
 3. Comandos ejecutados y su resultado real.

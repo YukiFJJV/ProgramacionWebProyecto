@@ -98,16 +98,23 @@ export function AppointmentsList({
                 )}
               </div>
               <div className="flex shrink-0 flex-col gap-3 sm:items-end">
-                <button
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
-                  aria-expanded={selectedAppointmentId === appointment.appointmentId}
-                  onClick={() => onReschedule(appointment.appointmentId)}
-                  type="button"
-                >
-                  {selectedAppointmentId === appointment.appointmentId
-                    ? 'Cerrar opciones'
-                    : 'Reagendar'}
-                </button>
+                {(role === 'PATIENT' ||
+                  role === 'PSYCHOLOGIST' ||
+                  role === 'ADMIN' ||
+                  role === 'SUPER_ADMIN') &&
+                  (appointment.status === 'Pending' ||
+                    appointment.status === 'Confirmed') && (
+                    <button
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-surface-container px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-high"
+                      aria-expanded={selectedAppointmentId === appointment.appointmentId}
+                      onClick={() => onReschedule(appointment.appointmentId)}
+                      type="button"
+                    >
+                      {selectedAppointmentId === appointment.appointmentId
+                        ? 'Cerrar opciones'
+                        : 'Reagendar'}
+                    </button>
+                  )}
               </div>
             </div>
           </li>

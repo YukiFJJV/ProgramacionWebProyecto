@@ -31,12 +31,66 @@ public sealed class DomainRuleTests
             new TimeOnly(10, 0),
             new TimeOnly(11, 0));
 
+        Assert.True(appointment.CanBeRescheduledByPatient);
+
         appointment.Reschedule(
             new DateOnly(2026, 11, 21),
             new TimeOnly(10, 0),
             new TimeOnly(11, 0));
 
         Assert.False(appointment.CanBeRescheduledByPatient);
+    }
+
+    [Fact]
+    public void Appointment_StaffRescheduleDoesNotConsumePatientLimit()
+    {
+        var appointment = Appointment.Schedule(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            new DateOnly(2026, 11, 20),
+            new TimeOnly(10, 0),
+            new TimeOnly(11, 0));
+
+        appointment.Reschedule(
+            new DateOnly(2026, 11, 21),
+            new TimeOnly(10, 0),
+            new TimeOnly(11, 0),
+            countAsPatientReschedule: false);
+
+        Assert.True(appointment.CanBeRescheduledByPatient);
+    }
+
+    [Fact]
+    public void Appointment_CancelledOrCompletedCannotBeRescheduled()
+    {
+        var cancelled = Appointment.Schedule(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            new DateOnly(2026, 11, 20),
+            new TimeOnly(10, 0),
+            new TimeOnly(11, 0));
+        cancelled.Cancel();
+
+        Assert.Throws<DomainException>(() => cancelled.Reschedule(
+            new DateOnly(2026, 11, 21),
+            new TimeOnly(10, 0),
+            new TimeOnly(11, 0)));
+
+        var completed = Appointment.Schedule(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            new DateOnly(2026, 11, 20),
+            new TimeOnly(10, 0),
+            new TimeOnly(11, 0));
+        completed.Complete();
+
+        Assert.Throws<DomainException>(() => completed.Reschedule(
+            new DateOnly(2026, 11, 21),
+            new TimeOnly(10, 0),
+            new TimeOnly(11, 0)));
     }
 
     [Fact]

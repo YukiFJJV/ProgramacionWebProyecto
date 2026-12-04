@@ -22,8 +22,9 @@ public class Appointment : ITenantScoped
         PsychologistId = psychologistId;
         PatientId = patientId;
         TenantId = tenantId;
-
-        Reschedule(dateAt, startsAt, endsAt);
+        DateAt = dateAt;
+        StartsAt = startsAt;
+        EndsAt = endsAt;
         Status = AppointmentStatus.Pending;
         RescheduleCount = 0;
     }
@@ -85,7 +86,11 @@ public class Appointment : ITenantScoped
         && StartsAt < other.EndsAt
         && other.StartsAt < EndsAt;
 
-    public void Reschedule(DateOnly dateAt, TimeOnly startsAt, TimeOnly endsAt)
+    public void Reschedule(
+        DateOnly dateAt,
+        TimeOnly startsAt,
+        TimeOnly endsAt,
+        bool countAsPatientReschedule = true)
     {
         if (Status is AppointmentStatus.Cancelled or AppointmentStatus.Completed)
             throw new DomainException("No se puede reprogramar una cita cancelada o completada.");
@@ -96,7 +101,8 @@ public class Appointment : ITenantScoped
         DateAt = dateAt;
         StartsAt = startsAt;
         EndsAt = endsAt;
-        RescheduleCount++;
+        if (countAsPatientReschedule)
+            RescheduleCount++;
     }
 
     public void AssignPsychologist(Guid psychologistId)

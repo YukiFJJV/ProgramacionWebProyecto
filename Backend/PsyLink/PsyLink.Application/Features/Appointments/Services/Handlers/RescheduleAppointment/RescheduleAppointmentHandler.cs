@@ -91,12 +91,18 @@ public sealed class RescheduleAppointmentHandler(
             }
         }
 
-        var targetPsychologistId = request.PsychologistId ?? appointment.PsychologistId;
+        if (request.PsychologistId.HasValue &&
+            request.PsychologistId.Value != appointment.PsychologistId)
+        {
+            throw new PsyLink.Application.Common.Exceptions.BusinessRuleException(
+                "El reagendamiento conserva el psicólogo asignado a la cita.");
+        }
+
         var psychologist = await psychologistRepository.GetByIdForTenantAsync(
-                targetPsychologistId,
+                appointment.PsychologistId,
                 tenantId,
                 cancellationToken)
-            ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el psicólogo {targetPsychologistId}.");
+            ?? throw new PsyLink.Application.Common.Exceptions.NotFoundException($"No se encontró el psicólogo {appointment.PsychologistId}.");
         var dateAt = request.DateAt ?? appointment.DateAt;
         var startsAt = request.StartsAt ?? appointment.StartsAt;
         var endsAt = request.EndsAt ?? appointment.EndsAt;
@@ -113,7 +119,7 @@ public sealed class RescheduleAppointmentHandler(
         }
 
         var schedules = await workScheduleRepository.GetByPsychologistAsync(
-            targetPsychologistId,
+            appointment.PsychologistId,
             tenantId,
             cancellationToken);
         if (!schedules.Any(schedule => schedule.Covers(dateAt.ToWeekDay(), startsAt, endsAt)))
@@ -122,7 +128,7 @@ public sealed class RescheduleAppointmentHandler(
         }
 
         if (await appointmentRepository.HasOverlapAsync(
-                targetPsychologistId,
+                appointment.PsychologistId,
                 dateAt,
                 startsAt,
                 endsAt,
@@ -132,8 +138,11 @@ public sealed class RescheduleAppointmentHandler(
             throw new PsyLink.Application.Common.Exceptions.BusinessRuleException("El horario seleccionado se traslapa con otra cita.");
         }
 
-        appointment.AssignPsychologist(targetPsychologistId);
-        appointment.Reschedule(dateAt, startsAt, endsAt);
+        appointment.Reschedule(
+            dateAt,
+            startsAt,
+            endsAt,
+            countAsPatientReschedule: isPatient);
 
         if (!await appointmentRepository.UpdateIfNoOverlapAsync(appointment, cancellationToken))
         {
