@@ -1,6 +1,6 @@
 # Paths are relative to the base directory (/Frontend) configured for this site.
 [build]
-  command = "npm run build"
+  command = "npm ci && npm run build"
   publish = "dist"
 
 [build.environment]
